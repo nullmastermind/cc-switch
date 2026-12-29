@@ -2,8 +2,15 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { ProxyConnectDialog } from "@/components/providers/ProxyConnectDialog";
-import { authApi } from "@/lib/api/auth";
+import { getProviderDirectToken } from "@/lib/api/auth";
 import type { UpstreamInfo } from "@/lib/upstreamInfo";
+
+vi.mock("@/lib/api/auth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api/auth")>();
+  return { ...actual, getProviderDirectToken: vi.fn() };
+});
+
+const getProviderDirectTokenMock = vi.mocked(getProviderDirectToken);
 
 const renderDialog = (credential: UpstreamInfo["credential"]) =>
   render(
@@ -28,7 +35,7 @@ const renderDialog = (credential: UpstreamInfo["credential"]) =>
 
 describe("ProxyConnectDialog", () => {
   it("shows the OAuth token and the token URL for xAI accounts", async () => {
-    const spy = vi.spyOn(authApi, "getProviderDirectToken").mockResolvedValue({
+    const spy = getProviderDirectTokenMock.mockResolvedValue({
       access_token: "tok-123",
       token_type: "Bearer",
       auth_provider: "xai_oauth",
@@ -64,14 +71,14 @@ describe("ProxyConnectDialog", () => {
   });
 
   it("does not fetch a token for a static key", () => {
-    const spy = vi.spyOn(authApi, "getProviderDirectToken");
+    const spy = getProviderDirectTokenMock;
     spy.mockClear();
     renderDialog({ kind: "key", value: "sk-static" });
     expect(spy).not.toHaveBeenCalled();
   });
 
   it("shows the Codex workspace header and the endpoint the backend returned", async () => {
-    vi.spyOn(authApi, "getProviderDirectToken").mockResolvedValue({
+    getProviderDirectTokenMock.mockResolvedValue({
       access_token: "tok-codex",
       token_type: "Bearer",
       auth_provider: "codex_oauth",
@@ -101,7 +108,7 @@ describe("ProxyConnectDialog", () => {
   });
 
   it("shows the refusal for an account that cannot be served", async () => {
-    vi.spyOn(authApi, "getProviderDirectToken").mockRejectedValue(
+    getProviderDirectTokenMock.mockRejectedValue(
       new Error("GitHub Enterprise Server accounts are not served"),
     );
     renderDialog({

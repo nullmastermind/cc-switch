@@ -56,7 +56,7 @@ export function DatabaseUpgrade({ payload }: DatabaseUpgradeProps) {
         </div>
 
         {/* 错误详情 / 数据库路径 */}
-        <div className="space-y-1.5 rounded-panel border border-border/50 bg-muted/40 px-4 py-3 text-body text-muted-foreground">
+        <div className="selectable space-y-1.5 rounded-panel border border-border/50 bg-muted/40 px-4 py-3 text-body text-muted-foreground">
           {payload.error && (
             <p className="break-words font-mono">{payload.error}</p>
           )}
@@ -88,5 +88,3 @@ export function DatabaseUpgrade({ payload }: DatabaseUpgradeProps) {
     </div>
   );
 }
-
-export default DatabaseUpgrade;

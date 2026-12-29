@@ -1,30 +1,82 @@
-import i18n from "i18next";
+import i18n, { type BackendModule, type ResourceKey } from "i18next";
 import { initReactI18next } from "react-i18next";
+import {
+  isLanguage,
+  languageFromLocale,
+  syncDocumentLanguage,
+  type Language,
+} from "./languages";
 
-import en from "./locales/en.json";
-import ja from "./locales/ja.json";
-import tr from "./locales/tr.json";
-import vi from "./locales/vi.json";
-import zh from "./locales/zh.json";
-import zhTW from "./locales/zh-TW.json";
+// Fork: `vi` is not in upstream's LANGUAGES yet (src/i18n/languages.ts),
+// so widen locally; once it lands there this union is a no-op.
+type AppLanguage = Language | "vi";
 
-type Language = "zh" | "zh-TW" | "en" | "ja" | "tr" | "vi";
+const isAppLanguage = (value: unknown): value is AppLanguage =>
+  value === "vi" || isLanguage(value);
 
-const DEFAULT_LANGUAGE: Language = "zh";
+const LOCALE_LOADERS: Record<
+  AppLanguage,
+  () => Promise<{ default: ResourceKey }>
+> = {
+  de: () => import("./locales/de.json"),
+  en: () => import("./locales/en.json"),
+  ja: () => import("./locales/ja.json"),
+  ko: () => import("./locales/ko.json"),
+  ru: () => import("./locales/ru.json"),
+  tr: () => import("./locales/tr.json"),
+  vi: () => import("./locales/vi.json"),
+  zh: () => import("./locales/zh.json"),
+  "zh-TW": () => import("./locales/zh-TW.json"),
+};
 
-const isLanguage = (value: unknown): value is Language =>
-  value === "zh" ||
-  value === "zh-TW" ||
-  value === "en" ||
-  value === "ja" ||
-  value === "tr" ||
-  value === "vi";
+const inFlightLoads = new Map<AppLanguage, Promise<ResourceKey>>();
 
-const getInitialLanguage = (): Language => {
+const loadLocaleResource = (language: AppLanguage): Promise<ResourceKey> => {
+  const existing = inFlightLoads.get(language);
+  if (existing) return existing;
+  const promise = LOCALE_LOADERS[language]()
+    .then((module) => module.default)
+    .finally(() => {
+      inFlightLoads.delete(language);
+    });
+  inFlightLoads.set(language, promise);
+  return promise;
+};
+
+const hasPopulatedBundle = (language: AppLanguage): boolean => {
+  if (!i18n.hasResourceBundle(language, "translation")) return false;
+  const bundle = i18n.getResourceBundle(language, "translation") as
+    Record<string, unknown> | undefined;
+  return Boolean(bundle && Object.keys(bundle).length > 0);
+};
+
+export const ensureLocaleLoaded = async (
+  language: AppLanguage,
+): Promise<void> => {
+  if (hasPopulatedBundle(language)) return;
+  const resource = await loadLocaleResource(language);
+  i18n.addResourceBundle(language, "translation", resource, true, true);
+};
+
+const localeBackend: BackendModule = {
+  type: "backend",
+  init() {},
+  read(language, _namespace, callback) {
+    if (!isAppLanguage(language)) {
+      callback(null, {});
+      return;
+    }
+    loadLocaleResource(language)
+      .then((resource) => callback(null, resource))
+      .catch((error) => callback(error as Error, null));
+  },
+};
+
+const getInitialLanguage = (): AppLanguage => {
   if (typeof window !== "undefined") {
     try {
       const stored = window.localStorage.getItem("language");
-      if (isLanguage(stored)) {
+      if (isAppLanguage(stored)) {
         return stored;
       }
     } catch (error) {
@@ -38,89 +90,69 @@ const getInitialLanguage = (): Language => {
         navigator.languages?.[0]?.toLowerCase())
       : undefined;
 
-  if (navigatorLang === "zh") {
-    return "zh";
-  }
-
-  if (
-    navigatorLang?.startsWith("zh-tw") ||
-    navigatorLang?.startsWith("zh-hk") ||
-    navigatorLang?.startsWith("zh-mo") ||
-    navigatorLang?.startsWith("zh-hant")
-  ) {
-    return "zh-TW";
-  }
-
-  if (navigatorLang?.startsWith("zh")) {
-    return "zh";
-  }
-
-  if (navigatorLang?.startsWith("ja")) {
-    return "ja";
-  }
-
-  if (navigatorLang?.startsWith("tr")) {
-    return "tr";
-  }
-
   if (navigatorLang?.startsWith("vi")) {
     return "vi";
   }
 
-  if (navigatorLang?.startsWith("en")) {
-    return "en";
-  }
-
-  // 认得出系统语言、但界面没有这种语言（德、法、韩…）时用英文：英文大多数人能读，简中几乎不能
-  return navigatorLang ? "en" : DEFAULT_LANGUAGE;
+  return languageFromLocale(navigatorLang ?? "");
 };
 
-const resources = {
-  tr: { translation: tr },
-  en: {
-    translation: en,
-  },
-  ja: {
-    translation: ja,
-  },
-  vi: {
-    translation: vi,
-  },
-  zh: {
-    translation: zh,
-  },
-  "zh-TW": {
-    translation: zhTW,
-  },
-};
+const initialLanguage = getInitialLanguage();
 
-const HTML_LANG: Record<Language, string> = {
-  zh: "zh-CN",
-  "zh-TW": "zh-TW",
+// 页面 `<html lang>` 跟随界面语言：启动时的语言校正、设置页切换、托盘用量页
+// 跟随都经 languageChanged，挂在这一处即可（#10097）。
+syncDocumentLanguage(initialLanguage);
+i18n.on("languageChanged", syncDocumentLanguage);
+
+const HTML_LANG: Record<AppLanguage, string> = {
+  de: "de",
   en: "en",
   ja: "ja",
+  ko: "ko",
+  ru: "ru",
   tr: "tr",
   vi: "vi",
+  zh: "zh-CN",
+  "zh-TW": "zh-TW",
 };
 
+// Fork: 窗口标题与 `<html lang>` 一起跟随界面语言。syncDocumentLanguage
+// 不认 vi（不在 LANGUAGES 里），这里补上；只有 vi.json 有 app.title，
+// 其余语言及懒加载未完成时回退到产品名，不把原始 key 漏到标题栏。
 const applyDocumentMeta = (lng?: string) => {
   if (typeof document === "undefined") return;
-  document.title = i18n.t("app.title");
-  const resolved: Language = isLanguage(lng) ? lng : "en";
+  document.title = i18n.t("app.title", { defaultValue: "Viber Switch" });
+  const resolved: AppLanguage = isAppLanguage(lng) ? lng : "en";
   document.documentElement.lang = HTML_LANG[resolved];
 };
 
-i18n.use(initReactI18next).init({
-  resources,
-  lng: getInitialLanguage(),
-  fallbackLng: "en",
+export const i18nReady: Promise<void> = i18n
+  .use(localeBackend)
+  .use(initReactI18next)
+  .init({
+    lng: initialLanguage, // 根据本地存储或系统语言按需加载初始语言
+    fallbackLng: "en", // 如果缺少翻译则退回英文
+    load: "currentOnly",
+    partialBundledLanguages: true,
 
-  interpolation: {
-    escapeValue: false,
-  },
+    interpolation: {
+      escapeValue: false, // React 已经默认转义
+    },
 
-  debug: false,
-});
+    react: {
+      useSuspense: false,
+    },
+
+    // 开发模式下显示调试信息
+    debug: false,
+  })
+  .then(async () => {
+    await ensureLocaleLoaded(initialLanguage);
+    if (initialLanguage !== "en") {
+      await ensureLocaleLoaded("en");
+    }
+    applyDocumentMeta(i18n.language);
+  });
 
 applyDocumentMeta(i18n.language);
 i18n.on("languageChanged", applyDocumentMeta);
@@ -132,11 +164,15 @@ i18n.on("languageChanged", applyDocumentMeta);
  * WebView 来源不同、WebView 数据被清空时都会读不到或读到旧值，界面就落到
  * 系统语言。启动后拿到后端设置再对一次，不一致时切换并回写缓存。
  */
-export const syncLanguageFromSettings = (language?: string | null): void => {
-  if (!isLanguage(language)) return;
+export const syncLanguageFromSettings = async (
+  language?: string | null,
+): Promise<void> => {
+  if (!isAppLanguage(language)) return;
 
+  await i18nReady;
+  await ensureLocaleLoaded(language);
   if (i18n.language !== language) {
-    void i18n.changeLanguage(language);
+    await i18n.changeLanguage(language);
   }
 
   try {

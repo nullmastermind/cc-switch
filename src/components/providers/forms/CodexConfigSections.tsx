@@ -15,7 +15,7 @@ import {
   removeCodexTopLevelField,
   setCodexRemoteCompaction,
   setCodexTopLevelInt,
-} from "@/utils/providerConfigUtils";
+} from "@/utils/codexConfigUtils";
 
 interface CodexAuthSectionProps {
   value: string;
@@ -70,6 +70,7 @@ export const CodexAuthSection: React.FC<CodexAuthSectionProps> = ({
       </label>
 
       <JsonEditor
+        id="codexAuth"
         value={value}
         onChange={handleChange}
         placeholder={t("codexConfig.authJsonPlaceholder")}
@@ -95,6 +96,11 @@ export const CodexAuthSection: React.FC<CodexAuthSectionProps> = ({
     </div>
   );
 };
+
+const CONTEXT_WINDOWS = [
+  { size: 1_000_000, limit: 900_000, label: "codexConfig.contextWindow1M" },
+  { size: 500_000, limit: 450_000, label: "codexConfig.contextWindow500K" },
+] as const;
 
 interface CodexConfigSectionProps {
   value: string;
@@ -174,7 +180,7 @@ export const CodexConfigSection: React.FC<CodexConfigSectionProps> = ({
   );
 
   // Parse toggle states from TOML text
-  const toggleStates = useMemo(() => {
+  const { activeWindow, compactLimit } = useMemo(() => {
     const contextWindow = extractCodexTopLevelInt(
       localValue,
       "model_context_window",
@@ -184,8 +190,8 @@ export const CodexConfigSection: React.FC<CodexConfigSectionProps> = ({
       "model_auto_compact_token_limit",
     );
     return {
-      contextWindow1M: contextWindow === 1000000,
-      compactLimit: compactLimit ?? 900000,
+      activeWindow: CONTEXT_WINDOWS.find(({ size }) => size === contextWindow),
+      compactLimit,
     };
   }, [localValue]);
 
@@ -193,19 +199,21 @@ export const CodexConfigSection: React.FC<CodexConfigSectionProps> = ({
   const compactTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const handleContextWindowToggle = useCallback(
-    (checked: boolean) => {
+    (preset: (typeof CONTEXT_WINDOWS)[number], checked: boolean) => {
+      clearTimeout(compactTimerRef.current);
       let toml = localValueRef.current || "";
       if (checked) {
-        toml = setCodexTopLevelInt(toml, "model_context_window", 1000000);
-        // Auto-set compact limit if not already present
+        toml = setCodexTopLevelInt(toml, "model_context_window", preset.size);
+        // Switch defaults with the window, but keep a custom limit that fits.
         if (
-          extractCodexTopLevelInt(toml, "model_auto_compact_token_limit") ===
-          undefined
+          compactLimit === undefined ||
+          compactLimit === activeWindow?.limit ||
+          compactLimit >= preset.size
         ) {
           toml = setCodexTopLevelInt(
             toml,
             "model_auto_compact_token_limit",
-            900000,
+            preset.limit,
           );
         }
       } else {
@@ -214,7 +222,7 @@ export const CodexConfigSection: React.FC<CodexConfigSectionProps> = ({
       }
       handleLocalChange(toml);
     },
-    [handleLocalChange],
+    [activeWindow, compactLimit, handleLocalChange],
   );
 
   const handleCompactLimitChange = useCallback(
@@ -277,24 +285,33 @@ export const CodexConfigSection: React.FC<CodexConfigSectionProps> = ({
       </p>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="inline-flex items-center gap-2 text-body text-muted-foreground cursor-pointer">
-          <input
-            type="checkbox"
-            checked={toggleStates.contextWindow1M}
-            onChange={(e) => handleContextWindowToggle(e.target.checked)}
-            className="w-4 h-4 text-blue-500 bg-white dark:bg-gray-800 border-border-default rounded focus:ring-blue-500 dark:focus:ring-blue-400 focus:ring-2"
-          />
-          <span>{t("codexConfig.contextWindow1M")}</span>
-        </label>
+        {CONTEXT_WINDOWS.map((preset) => (
+          <label
+            key={preset.size}
+            className="inline-flex items-center gap-2 text-body text-muted-foreground cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              checked={activeWindow === preset}
+              onChange={(e) =>
+                handleContextWindowToggle(preset, e.target.checked)
+              }
+              className="ui-checkbox"
+            />
+            <span>{t(preset.label)}</span>
+          </label>
+        ))}
         <label className="inline-flex items-center gap-2 text-body text-muted-foreground">
           <span>{t("codexConfig.autoCompactLimit")}:</span>
           <input
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            key={toggleStates.compactLimit}
-            defaultValue={toggleStates.compactLimit}
-            disabled={!toggleStates.contextWindow1M}
+            key={`${activeWindow?.size}-${compactLimit}`}
+            defaultValue={
+              compactLimit ?? activeWindow?.limit ?? CONTEXT_WINDOWS[0].limit
+            }
+            disabled={!activeWindow}
             onChange={(e) => handleCompactLimitChange(e.target.value)}
             className="w-28 h-8 px-2.5 text-body rounded-control border border-border bg-background text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
           />
@@ -302,6 +319,7 @@ export const CodexConfigSection: React.FC<CodexConfigSectionProps> = ({
       </div>
 
       <JsonEditor
+        id="codexConfig"
         value={localValue}
         onChange={handleLocalChange}
         placeholder=""

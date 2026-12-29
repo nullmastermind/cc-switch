@@ -86,10 +86,12 @@ interface ProviderCardActionsProps {
   upstream?: UpstreamInfo;
   /** 这张卡打开的终端是否与 CC Switch 的切换隔离（见 terminalIsIsolated），决定提示里带不带「环境隔离」 */
   openTerminalIsolated?: boolean;
+  /** 卡片终端打不通时的原因（只能经路由用的卡，见 terminalNeedsRoute）：按钮仍在、置灰 */
+  openTerminalDisabledReason?: string;
 }
 
 /**
- * 卡片右侧（v7）：主操作位（状态文字或按钮）→ 上移 / 下移（故障转移队列）→ 打开终端（Claude Code）
+ * 卡片右侧（v7）：主操作位（状态文字或按钮）→ 上移 / 下移（故障转移队列）→ 打开终端（支持打开终端的应用：claude / codex / agy / grokbuild / copilot）
  * → 编辑 → ⋯。次要操作都在 ⋯ 里：跟当前模式有关的（聚合页、OpenClaw / OpenCode 的「设为默认」）在
  * 最前，然后是复制、检测连通、配置用量查询、删除。
  * 按钮一律纯图标 + HoverTip；有禁用原因时改由 DisabledReason 的说明卡报原因。
@@ -109,6 +111,7 @@ export function ProviderCardActions({
   copyProxyUrl,
   upstream,
   openTerminalIsolated,
+  openTerminalDisabledReason,
 }: ProviderCardActionsProps) {
   const { t } = useTranslation();
   const [connectOpen, setConnectOpen] = useState(false);
@@ -192,12 +195,13 @@ export function ProviderCardActions({
         </>
       )}
       {onOpenTerminal && (
-        <HoverTip
-          content={t(
+        <IconAction
+          tip={t(
             openTerminalIsolated
               ? "provider.openTerminalIsolated"
               : "provider.openTerminal",
           )}
+          disabledReason={openTerminalDisabledReason}
         >
           <Button
             variant="quiet"
@@ -209,7 +213,7 @@ export function ProviderCardActions({
           >
             <SquareTerminal className="h-4 w-4" strokeWidth={1.5} />
           </Button>
-        </HoverTip>
+        </IconAction>
       )}
 
       <IconAction

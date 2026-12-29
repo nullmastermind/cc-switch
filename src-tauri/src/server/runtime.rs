@@ -104,68 +104,69 @@ fn run_headless(
 fn build_app(
     ready_tx: std::sync::mpsc::Sender<Result<Ready, String>>,
 ) -> Result<tauri::App<AppRuntime>, Box<dyn std::error::Error>> {
-    let builder = tauri::test::mock_builder()
-        .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_opener::init())
-        .setup(move |app| {
-            // Every fallible step is funneled through this closure so a
-            // failure reports through the channel (and thus as a normal
-            // startup error) instead of unwinding as a panic on the event-loop
-            // thread, which `ready_rx.recv()` could otherwise only observe as
-            // an opaque disconnect.
-            let outcome = (|| -> Result<Ready, String> {
-                crate::app_store::refresh_app_config_dir_override(app.handle());
-                crate::panic_hook::init_app_config_dir(crate::config::get_app_config_dir());
-                init_logging(app.handle()).map_err(|e| e.to_string())?;
-                // First read happens before the logger exists; replay so any
-                // Store/path warnings actually reach the log file.
-                let _ = crate::app_store::refresh_app_config_dir_override(app.handle());
+    let builder =
+        tauri::test::mock_builder()
+            .plugin(tauri_plugin_store::Builder::new().build())
+            .plugin(tauri_plugin_opener::init())
+            .setup(move |app| {
+                // Every fallible step is funneled through this closure so a
+                // failure reports through the channel (and thus as a normal
+                // startup error) instead of unwinding as a panic on the event-loop
+                // thread, which `ready_rx.recv()` could otherwise only observe as
+                // an opaque disconnect.
+                let outcome = (|| -> Result<Ready, String> {
+                    crate::app_store::refresh_app_config_dir_override(app.handle());
+                    crate::panic_hook::init_app_config_dir(crate::config::get_app_config_dir());
+                    init_logging(app.handle()).map_err(|e| e.to_string())?;
+                    // First read happens before the logger exists; replay so any
+                    // Store/path warnings actually reach the log file.
+                    let _ = crate::app_store::refresh_app_config_dir_override(app.handle());
 
-                crate::usage_events::init(app.handle().clone());
+                    crate::usage_events::init(app.handle().clone());
 
-                // Unlike desktop, failures here cannot fall back to a modal
-                // retry prompt — there is no UI yet. They abort startup with a
-                // message on stderr instead.
-                let db = Arc::new(crate::database::Database::init().map_err(|e| e.to_string())?);
-                apply_log_level(&db);
+                    // Unlike desktop, failures here cannot fall back to a modal
+                    // retry prompt — there is no UI yet. They abort startup with a
+                    // message on stderr instead.
+                    let db =
+                        Arc::new(crate::database::Database::init().map_err(|e| e.to_string())?);
+                    apply_log_level(&db);
 
-                let app_state = crate::build_app_state(app.handle(), db);
-                if let Err(e) = crate::app_store::migrate_app_config_dir_from_settings(app.handle())
-                {
-                    log::warn!("迁移 app_config_dir 失败: {e}");
-                }
+                    let app_state = crate::build_app_state(app.handle(), db);
+                    if let Err(e) =
+                        crate::app_store::migrate_app_config_dir_from_settings(app.handle())
+                    {
+                        log::warn!("迁移 app_config_dir 失败: {e}");
+                    }
 
-                crate::services::webdav_auto_sync::start_worker(
-                    app_state.db.clone(),
-                    app.handle().clone(),
-                );
-                crate::services::s3_auto_sync::start_worker(
-                    app_state.db.clone(),
-                    app.handle().clone(),
-                );
-                app.manage(app_state);
+                    crate::services::auto_sync::start_worker::<
+                        crate::services::webdav_auto_sync::WebDavAutoSync,
+                    >(app_state.db.clone(), app.handle().clone());
+                    crate::services::auto_sync::start_worker::<
+                        crate::services::s3_auto_sync::S3AutoSync,
+                    >(app_state.db.clone(), app.handle().clone());
+                    app.manage(app_state);
 
-                manage_auxiliary_state(app);
-                init_outbound_proxy(app);
-                spawn_background_workers(app);
+                    manage_auxiliary_state(app);
+                    init_outbound_proxy(app);
+                    spawn_background_workers(app);
 
-                // Created by Tauri's own internal setup step from
-                // `tauri.conf.json`'s declared `main` window, immediately
-                // before this closure runs — nothing here builds it.
-                let webview = app
-                    .get_webview_window(IPC_WEBVIEW_LABEL)
-                    .ok_or_else(|| "the `main` webview was not created".to_string())?;
+                    // Created by Tauri's own internal setup step from
+                    // `tauri.conf.json`'s declared `main` window, immediately
+                    // before this closure runs — nothing here builds it.
+                    let webview = app
+                        .get_webview_window(IPC_WEBVIEW_LABEL)
+                        .ok_or_else(|| "the `main` webview was not created".to_string())?;
 
-                Ok(Ready {
-                    app_handle: app.handle().clone(),
-                    webview: webview.as_ref().clone(),
-                })
-            })();
+                    Ok(Ready {
+                        app_handle: app.handle().clone(),
+                        webview: webview.as_ref().clone(),
+                    })
+                })();
 
-            let _ = ready_tx.send(outcome);
-            Ok(())
-        })
-        .invoke_handler(super::handler::invoke_handler());
+                let _ = ready_tx.send(outcome);
+                Ok(())
+            })
+            .invoke_handler(super::handler::invoke_handler());
 
     // Reuses `lib.rs`'s single `generate_context!()` call rather than expanding
     // the macro again: on macOS a second expansion redefines the
@@ -227,9 +228,7 @@ fn apply_log_level(db: &crate::database::Database) {
 /// `State<'_, T>` and would otherwise panic on.
 fn manage_auxiliary_state(app: &tauri::App<AppRuntime>) {
     use crate::commands::{CodexOAuthState, CopilotAuthState, SkillServiceState, XaiOAuthState};
-    use crate::proxy::providers::{
-        copilot_auth::CopilotAuthManager, xai_oauth_auth::XaiOAuthManager,
-    };
+    use crate::proxy::providers::copilot_auth::CopilotAuthManager;
     use tokio::sync::RwLock;
 
     let skill_service = Arc::new(crate::services::SkillService::new());
@@ -249,15 +248,53 @@ fn manage_auxiliary_state(app: &tauri::App<AppRuntime>) {
     app.manage(CodexOAuthState(
         app.state::<AppState>().codex_oauth_manager.clone(),
     ));
-    app.manage(XaiOAuthState(Arc::new(RwLock::new(XaiOAuthManager::new(
-        app_config_dir.clone(),
-    )))));
+    // Same sharing as Codex above: desktop reuses the `AppState` instance so
+    // official-card switching and the auth commands see one manager.
+    app.manage(XaiOAuthState(
+        app.state::<AppState>().xai_oauth_manager.clone(),
+    ));
     app.manage(crate::services::kimi_oauth::KimiOAuthManager::default());
     app.manage(crate::commands::AgyAccountState(Arc::new(
         crate::services::agy_account::AgyAccountManager::new(app_config_dir.clone()),
     )));
     app.manage(crate::commands::ClaudeAccountState(Arc::new(
         crate::services::claude_account::ClaudeAccountManager::new(app_config_dir.clone()),
+    )));
+    // States added by the upstream sync; without these the matching commands
+    // panic on `State<'_, T>` extraction in browser mode.
+    app.manage(crate::services::desktop_app::DesktopApps::default());
+    app.manage(crate::commands::QoderAuthState::default());
+    app.manage(crate::commands::WorkBuddyAccountState(Arc::new(
+        crate::services::workbuddy_account::WorkBuddyAccountManager::new(app_config_dir.clone()),
+    )));
+    app.manage(crate::commands::GrokBuildDesktopAccountState(Arc::new(
+        crate::services::grokbuild_desktop_account::GrokBuildDesktopAccountManager::new(
+            app_config_dir.clone(),
+        ),
+    )));
+    {
+        let manager = Arc::new(
+            crate::services::codebuddy_account::CodebuddyAccountManager::new(
+                app_config_dir.clone(),
+            ),
+        );
+        app.manage(crate::commands::CodebuddyAccountState(manager.clone()));
+        // Same as desktop: a terminal login left unfinished at last exit left
+        // a logout marker behind; restore the previous login.
+        tauri::async_runtime::spawn(async move {
+            match manager.recover_stale_marker().await {
+                Ok(true) => {
+                    log::info!("[CodebuddyAccount] restored login from before unfinished login")
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    log::warn!("[CodebuddyAccount] failed to restore login marker: {error}")
+                }
+            }
+        });
+    }
+    app.manage(crate::commands::StepCodeAccountState(Arc::new(
+        crate::services::stepcode_account::StepCodeAccountManager::new(app_config_dir.clone()),
     )));
     let db = app.state::<AppState>().db.clone();
     std::thread::spawn(move || {
@@ -291,6 +328,8 @@ fn init_outbound_proxy(app: &tauri::App<AppRuntime>) {
 /// Crash recovery and proxy restore, mirroring desktop startup. The periodic
 /// backup and session-sync timers desktop also starts are deliberately left
 /// out: they belong to a long-lived desktop session, not a short-lived CLI one.
+/// The auto-update background loop is likewise not started: updates come
+/// from npm in browser mode (see `bridge::NATIVE_ONLY_COMMANDS`).
 fn spawn_background_workers(app: &tauri::App<AppRuntime>) {
     let app_handle = app.handle().clone();
     tauri::async_runtime::spawn(async move {
@@ -315,5 +354,31 @@ fn spawn_background_workers(app: &tauri::App<AppRuntime>) {
         if let Err(e) = crate::services::provider::agy_direct::migrate_legacy_launcher(&state.db) {
             log::warn!("清理旧版 agy 启动器失败: {e}");
         }
+
+        // Startup repairs desktop also runs after mode startup: agy skill
+        // links, the Codex official model list, and official account cards
+        // for locally saved accounts.
+        {
+            let db_for_agy_skills = state.db.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                match crate::services::SkillService::repair_agy_skill_links(&db_for_agy_skills) {
+                    Ok(count) if count > 0 => {
+                        log::info!("AGY skill link repair finished, {count} repaired")
+                    }
+                    Ok(_) => {}
+                    Err(e) => log::warn!("AGY skill link repair failed: {e}"),
+                }
+            });
+        }
+        crate::services::provider::codex_official_models::start_background_checks(
+            state.inner().clone(),
+        );
+        let sync_handle = app_handle.clone();
+        tauri::async_runtime::spawn(async move {
+            crate::commands::official_cards_sync::sync_all_official_account_cards_on_startup(
+                &sync_handle,
+            )
+            .await;
+        });
     });
 }

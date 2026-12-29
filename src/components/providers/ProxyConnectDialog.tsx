@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import { copyText } from "@/lib/clipboard";
 import {
-  authApi,
+  authGetStatus,
+  getProviderDirectToken,
   type ManagedAuthProvider,
   type ProviderDirectToken,
 } from "@/lib/api/auth";
@@ -123,6 +124,10 @@ const AUTH_PROVIDER_LABEL: Record<ManagedAuthProvider, string> = {
   xai_oauth: "xAI OAuth",
   agy_oauth: "Google (Antigravity OAuth)",
   claude_official: "Claude (official account)",
+  grokbuild_desktop_account: "Grok Build Desktop (account)",
+  workbuddy_account: "WorkBuddy (account)",
+  codebuddy_oauth: "CodeBuddy OAuth",
+  stepcode_oauth: "Step Code OAuth",
 };
 
 /** API key row: a static key is copyable; managed OAuth / env / CLI login are explained instead. */
@@ -199,7 +204,7 @@ function ManagedCredential({
   const { authProvider, accountId } = credential;
   const { data: status } = useQuery({
     queryKey: ["managed-auth-status", authProvider],
-    queryFn: () => authApi.authGetStatus(authProvider),
+    queryFn: () => authGetStatus(authProvider),
     staleTime: 30_000,
   });
   const targetId = accountId ?? status?.default_account_id ?? null;
@@ -257,8 +262,7 @@ function DirectTokenFields({
 
   useEffect(() => {
     let cancelled = false;
-    authApi
-      .getProviderDirectToken(appId, providerId)
+    getProviderDirectToken(appId, providerId)
       .then((result) => !cancelled && setToken(result))
       .catch(
         (reason: unknown) =>

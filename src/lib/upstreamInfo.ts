@@ -127,6 +127,12 @@ const OAUTH_ENDPOINT: Record<ManagedAuthProvider, string> = {
   github_copilot: "https://api.githubcopilot.com/chat/completions",
   agy_oauth: "https://cloudcode-pa.googleapis.com/v1internal",
   claude_official: "https://api.anthropic.com/v1/messages",
+  // Desktop-account providers: no direct-token endpoint is served for them
+  // (see proxy/direct_token.rs), so there is no URL a direct client can call.
+  grokbuild_desktop_account: "",
+  workbuddy_account: "",
+  codebuddy_oauth: "",
+  stepcode_oauth: "",
 };
 
 const asWireFormat = (value: unknown, fallback: WireFormat): WireFormat =>

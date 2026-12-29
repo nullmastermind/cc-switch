@@ -31,12 +31,15 @@ describe("FullScreenPanel motion", () => {
       </FullScreenPanel>
     );
     const view = render(panel(true));
-    const surface = () => screen.getByText("editor content").closest(".bg-background");
+    const surface = () =>
+      screen.getByText("editor content").closest(".bg-background");
     expect(surface()).toHaveStyle({ opacity: "1" });
 
     view.rerender(panel(false));
     // If AnimatePresence retains the closing page, it must remain opaque.
-    const closing = screen.queryByText("editor content")?.closest(".bg-background");
+    const closing = screen
+      .queryByText("editor content")
+      ?.closest(".bg-background");
     if (closing) expect(closing).toHaveStyle({ opacity: "1" });
     await waitFor(() =>
       expect(screen.queryByText("editor content")).toBeNull(),

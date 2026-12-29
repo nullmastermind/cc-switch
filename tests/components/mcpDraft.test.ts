@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ignoredAuthFieldsOf,
   connectionOf,
   jsonTextOf,
   parseJsonText,
@@ -109,6 +110,75 @@ describe("mcpDraft paste recognition", () => {
     expect(fragment && fragment.ok && fragment.items[0].name).toBe("fetch");
   });
 
+  it("recognizes bare and named legacy serverUrl configs", () => {
+    const single = recognizePaste(
+      JSON.stringify({
+        serverUrl: "https://developerknowledge.googleapis.com/mcp",
+        authProviderType: "google_credentials",
+      }),
+    );
+    expect(single).toEqual({
+      ok: true,
+      format: "single",
+      items: [
+        {
+          name: "",
+          spec: {
+            type: "http",
+            url: "https://developerknowledge.googleapis.com/mcp",
+            authProviderType: "google_credentials",
+          },
+        },
+      ],
+    });
+
+    const named = recognizePaste(
+      JSON.stringify({
+        "google-developer-knowledge": {
+          serverUrl: "https://developerknowledge.googleapis.com/mcp",
+          authProviderType: "google_credentials",
+        },
+      }),
+    );
+    expect(named).toEqual({
+      ok: true,
+      format: "named",
+      items: [
+        {
+          name: "google-developer-knowledge",
+          spec: {
+            type: "http",
+            url: "https://developerknowledge.googleapis.com/mcp",
+            authProviderType: "google_credentials",
+          },
+        },
+      ],
+    });
+  });
+
+  it("lists the auth fields Antigravity ignores, and only for Antigravity", () => {
+    const spec = {
+      type: "http" as const,
+      url: "https://example.test/mcp",
+      authProviderType: "google_credentials",
+      auth_provider_type: "google_credentials",
+      http_headers_helper: "/path/to/helper.py",
+      bearer_token_env_var: " ",
+      env_http_headers: {},
+    };
+    expect(ignoredAuthFieldsOf(spec, "agy")).toEqual([
+      "auth_provider_type",
+      "http_headers_helper",
+    ]);
+    expect(ignoredAuthFieldsOf(spec, "codex")).toEqual([]);
+    expect(
+      ignoredAuthFieldsOf(
+        { command: "node", http_headers_helper: "/path/to/helper.py" },
+        "agy",
+      ),
+    ).toEqual([]);
+  });
+
   it("maps streamable-http to http and reports unrecognized text", () => {
     const result = recognizePaste(
       '{"type": "streamable-http", "url": "https://a.dev"}',
@@ -127,6 +197,29 @@ describe("mcpDraft form ⇄ JSON", () => {
     env: { TOKEN: "secret-value" },
     startup_timeout_ms: 30000,
   };
+
+  it.each([
+    { args: ["", "server.js"] },
+    { args: ["server.js", "--label", "", "--mode", "read-only"] },
+    { args: ["server.js", ""] },
+    { args: ["", ""] },
+  ])("preserves empty argument positions in $args", ({ args }) => {
+    const original = { type: "stdio" as const, command: "node", args };
+    const conn = connectionOf(original);
+    expect(specOf(conn)).toEqual(original);
+
+    const json = jsonTextOf(conn, false);
+    expect(JSON.parse(json)).toEqual(original);
+    const parsed = parseJsonText(json, conn);
+    expect(parsed.ok && specOf(connectionOf(parsed.spec))).toEqual(original);
+  });
+
+  it("omits args when there are no argument rows", () => {
+    expect(specOf(connectionOf({ command: "node", args: [] }))).toEqual({
+      type: "stdio",
+      command: "node",
+    });
+  });
 
   it("keeps unknown fields and masks secrets only for display", () => {
     const conn = connectionOf(spec);

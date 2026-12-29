@@ -68,21 +68,3 @@ pub(crate) fn spec_transport_type(spec: &Value) -> &str {
     }
     explicit.unwrap_or("stdio")
 }
-
-/// 从 MCP 条目中提取服务器规范
-pub fn extract_server_spec(entry: &Value) -> Result<Value, AppError> {
-    let obj = entry
-        .as_object()
-        .ok_or_else(|| AppError::McpValidation("MCP server entry must be a JSON object".into()))?;
-    let server = obj.get("server").ok_or_else(|| {
-        AppError::McpValidation("MCP server entry is missing the server field".into())
-    })?;
-
-    if !server.is_object() {
-        return Err(AppError::McpValidation(
-            "MCP server 'server' field must be a JSON object".into(),
-        ));
-    }
-
-    Ok(server.clone())
-}

@@ -27,9 +27,12 @@ describe("ProviderCard layout", () => {
   it("lets website links use available card width before truncating", () => {
     expect(source).not.toContain("max-w-[280px]");
     expect(source).toContain('<div className="min-w-0 flex-1 space-y-0.5">');
+    // Fork subtitle is a plain inline-flex button (not the upstream Button
+    // variant); it still spans the available width and truncates the URL.
     expect(source).toContain(
-      "h-auto max-w-full min-w-0 overflow-hidden px-0 py-0 text-left text-caption font-normal whitespace-normal",
+      "inline-flex max-w-full items-center overflow-hidden text-start text-caption text-fg-2",
     );
+    expect(source).toContain('<span className="min-w-0 truncate">');
   });
 
   it("does not add a Pi-only model list to provider cards", () => {

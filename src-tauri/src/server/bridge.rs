@@ -1,6 +1,6 @@
 //! `POST /api/invoke` — the HTTP face of Tauri's IPC.
 //!
-//! Rather than re-implementing a dispatch table for the ~290 registered
+//! Rather than re-implementing a dispatch table for the ~415 registered
 //! commands, this forwards into `tauri::test::get_ipc_response`, i.e. the same
 //! `Webview::on_message` path the desktop webview uses. Every command in
 //! `generate_handler!` is therefore reachable over HTTP with no per-command
@@ -25,19 +25,20 @@ use crate::AppRuntime;
 
 /// Commands that only mean something for a native desktop window.
 ///
-/// Kept as a single explicit list (rather than a whitelist of the other ~283)
+/// Kept as a single explicit list (rather than a whitelist of the other ~398)
 /// so that any command added upstream is reachable in browser mode by default,
 /// and only deliberately-native ones need touching here.
 const NATIVE_ONLY_COMMANDS: &[&str] = &[
     // Native folder/file pickers — no browser equivalent without the
-    // File System Access API, which is out of scope.
+    // File System Access API, which is out of scope. The two exports pop
+    // the same native save dialog from inside the command, and the dialog
+    // plugin is not registered on the headless runtime.
     "pick_directory",
     "save_file_dialog",
     "open_file_dialog",
     "open_zip_file_dialog",
-    // Destroy/rebuild the native window and hide the taskbar icon.
-    "enter_lightweight_mode",
-    "exit_lightweight_mode",
+    "export_session_markdown",
+    "export_usage_data",
     // Native title-bar theming: there is no OS window to re-theme.
     "set_window_theme",
     // The tray panel is a native window attached to the system tray icon.
@@ -47,8 +48,13 @@ const NATIVE_ONLY_COMMANDS: &[&str] = &[
     "tray_panel_hide",
     "tray_panel_action",
     // Desktop process lifecycle. In browser mode the process is owned by npx,
-    // and updates come from npm.
+    // and updates come from npm. The auto-update pair goes through the Tauri
+    // updater plugin (not registered headless) and would download/install a
+    // desktop binary over the npm package; `get_auto_update_status` and
+    // `check_for_updates` (opens the releases page) stay reachable.
     "restart_app",
+    "download_app_update",
+    "install_update_and_restart",
 ];
 
 pub fn is_native_only(cmd: &str) -> bool {
@@ -174,6 +180,14 @@ mod tests {
             "get_settings",
             "open_external",
             "get_mcp_servers",
+            // Added by the upstream sync; all host-side work the server
+            // process can do exactly as desktop does.
+            "complete_initial_setup",
+            "list_installed_plugins",
+            "open_prompt_folder",
+            "restart_desktop_app",
+            "get_auto_update_status",
+            "check_for_updates",
         ] {
             assert!(!is_native_only(cmd), "{cmd} should be bridged");
         }

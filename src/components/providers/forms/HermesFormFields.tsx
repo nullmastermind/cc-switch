@@ -16,7 +16,16 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/lib/toast";
 import { Download, Plus, Trash2, ChevronRight, Loader2 } from "lucide-react";
-import { ApiKeySection, GptContextWindowHint, ModelDropdown } from "./shared";
+import {
+  ApiKeySection,
+  FieldError,
+  GptContextWindowHint,
+  ModelDropdown,
+  TokenLimitInput,
+  fieldErrorProps,
+} from "./shared";
+import { REQUIRED_LABEL } from "./BasicFormFields";
+import { positiveInteger } from "@/lib/modelMetadata";
 import {
   fetchModelsForConfig,
   showFetchModelsError,
@@ -48,12 +57,16 @@ interface HermesFormFieldsProps {
   onModelsChange: (models: HermesModel[]) => void;
   rateLimitDelay: number | undefined;
   onRateLimitDelayChange: (delay: number | undefined) => void;
+  /** 按元素 id 取要显示的红字 */
+  errorFor?: (field: string) => string | undefined;
 }
 
-type BaseUrlErrorCode = "empty" | "invalid" | "scheme";
+/** 一行模型 ID 输入框的元素 id，表单校验按它定位 */
+export const hermesModelIdField = (index: number) => `hermes-model-${index}-id`;
+
+type BaseUrlErrorCode = "invalid" | "scheme";
 
 const BASE_URL_ERROR_I18N_KEY: Record<BaseUrlErrorCode, string> = {
-  empty: "hermes.form.baseUrlRequired",
   scheme: "hermes.form.baseUrlScheme",
   invalid: "hermes.form.baseUrlInvalid",
 };
@@ -67,7 +80,7 @@ const TEMPLATE_TOKEN_RE = /\$\{[^}]+\}/g;
  */
 function validateBaseUrl(raw: string): BaseUrlErrorCode | null {
   const trimmed = raw.trim();
-  if (!trimmed) return "empty";
+  if (!trimmed) return null;
   // Presets like KAT-Coder embed `${VAR}` tokens — swap them before URL parse.
   const candidate = trimmed.replace(TEMPLATE_TOKEN_RE, "placeholder");
   let u: URL;
@@ -96,6 +109,7 @@ export function HermesFormFields({
   onModelsChange,
   rateLimitDelay,
   onRateLimitDelayChange,
+  errorFor,
 }: HermesFormFieldsProps) {
   const { t } = useTranslation();
   const [expandedModelKeys, setExpandedModelKeys] = useState<Set<string>>(
@@ -106,10 +120,10 @@ export function HermesFormFields({
   const [baseUrlTouched, setBaseUrlTouched] = useState(false);
 
   const baseUrlErrorCode = useMemo(() => validateBaseUrl(baseUrl), [baseUrl]);
-  const showBaseUrlError = baseUrlTouched && baseUrlErrorCode !== null;
-  const baseUrlErrorMessage = baseUrlErrorCode
-    ? t(BASE_URL_ERROR_I18N_KEY[baseUrlErrorCode])
-    : "";
+  const baseUrlError =
+    baseUrlTouched && baseUrlErrorCode
+      ? t(BASE_URL_ERROR_I18N_KEY[baseUrlErrorCode])
+      : undefined;
 
   // Stable list keys: a manual ref rather than UUID-in-state so adding/removing
   // rows doesn't re-mount unrelated inputs (would drop focus mid-typing).
@@ -242,7 +256,7 @@ export function HermesFormFields({
       </div>
 
       <div className="space-y-1.5">
-        <FormLabel htmlFor="hermes-baseurl">
+        <FormLabel htmlFor="hermes-baseurl" className={REQUIRED_LABEL}>
           {t("hermes.form.baseUrl", { defaultValue: "API 端点" })}
         </FormLabel>
         <ImeSafeInput
@@ -251,16 +265,14 @@ export function HermesFormFields({
           onValueChange={onBaseUrlChange}
           onBlur={() => setBaseUrlTouched(true)}
           placeholder="https://api.example.com/v1"
-          aria-invalid={showBaseUrlError}
-          className={
-            showBaseUrlError
-              ? "border-destructive focus-visible:ring-destructive"
-              : undefined
-          }
+          aria-required
+          {...fieldErrorProps("hermes-baseurl", baseUrlError)}
         />
-        {showBaseUrlError && (
-          <p className="text-caption text-destructive">{baseUrlErrorMessage}</p>
-        )}
+        <FieldError
+          field="hermes-baseurl"
+          message={baseUrlError}
+          className="text-caption"
+        />
       </div>
 
       <ApiKeySection
@@ -328,6 +340,8 @@ export function HermesFormFields({
               const modelKey = modelKeys[index];
               const isExpanded = expandedModelKeys.has(modelKey);
               const detailsId = `hermes-model-details-${modelKey}`;
+              const idField = hermesModelIdField(index);
+              const idError = errorFor?.(idField);
               return (
                 <div key={modelKey} className="space-y-2">
                   <div className="flex items-center gap-2">
@@ -351,7 +365,7 @@ export function HermesFormFields({
                     </Button>
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <ImeSafeInput
-                        id={`hermes-model-id-${modelKey}`}
+                        id={idField}
                         value={model.id}
                         onValueChange={(value) =>
                           handleModelChange(index, "id", value)
@@ -363,6 +377,7 @@ export function HermesFormFields({
                           defaultValue: "模型 ID",
                         })}
                         className="min-w-0 flex-1"
+                        {...fieldErrorProps(idField, idError)}
                       />
                       {fetchedModels.length > 0 && (
                         <ModelDropdown
@@ -405,6 +420,12 @@ export function HermesFormFields({
                     </HoverTip>
                   </div>
 
+                  <FieldError
+                    field={idField}
+                    message={idError}
+                    className="ml-11"
+                  />
+
                   {isExpanded && (
                     <div
                       id={detailsId}
@@ -415,25 +436,21 @@ export function HermesFormFields({
                           htmlFor={`hermes-model-context-${modelKey}`}
                           className="text-body font-normal text-muted-foreground"
                         >
-                          {t("hermes.form.contextLength", {
-                            defaultValue: "上下文长度",
+                          {t("providerForm.tokenLimits.contextWindow", {
+                            defaultValue: "上下文窗口",
                           })}
                         </Label>
-                        <Input
+                        <TokenLimitInput
+                          kind="context"
                           id={`hermes-model-context-${modelKey}`}
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          value={model.context_length ?? ""}
-                          onChange={(e) => {
-                            const value = e.target.value.replace(/[^\d]/g, "");
+                          value={model.context_length}
+                          onChange={(value) =>
                             handleModelChange(
                               index,
                               "context_length",
-                              value ? parseInt(value, 10) : undefined,
-                            );
-                          }}
-                          placeholder="200000"
+                              positiveInteger(value),
+                            )
+                          }
                         />
                         <GptContextWindowHint
                           modelId={model.id}

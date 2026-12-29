@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { Monitor, MoreHorizontal, Terminal } from "lucide-react";
-import { APP_IDS } from "@/config/appConfig";
+import { APP_IDS } from "@/config/appSpecs";
 import { Button } from "@/components/ui/button";
 
 const APP_BADGE_ICON: Partial<
@@ -45,6 +45,12 @@ const APP_ICON_NAME: Record<AppId, string> = {
   dsh: "deepseek",
   agy: "antigravity",
   omp: "omp",
+  qoder: "qoder",
+  copilot: "githubcopilot",
+  workbuddy: "workbuddy",
+  codebuddy: "codebuddy",
+  zcode: "zcode",
+  stepcode: "stepfun",
 };
 
 const APP_DISPLAY_NAME: Record<AppId, string> = {
@@ -62,6 +68,12 @@ const APP_DISPLAY_NAME: Record<AppId, string> = {
   dsh: "DeepSeek Harness",
   agy: "Antigravity",
   omp: "Oh My Pi",
+  qoder: "Qoder CLI",
+  copilot: "GitHub Copilot CLI",
+  workbuddy: "WorkBuddy",
+  codebuddy: "CodeBuddy CLI",
+  zcode: "ZCode",
+  stepcode: "Step Code",
 };
 
 // 单色图标经 currentColor 继承按钮的 muted 文字色，未选中时自然变灰；

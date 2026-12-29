@@ -16,7 +16,16 @@ import {
 import { toast } from "@/lib/toast";
 import { Download, Plus, Trash2, ChevronRight, Loader2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ApiKeySection, GptContextWindowHint, ModelDropdown } from "./shared";
+import {
+  ApiKeySection,
+  FieldError,
+  GptContextWindowHint,
+  ModelDropdown,
+  TokenLimitInput,
+  fieldErrorProps,
+} from "./shared";
+import { REQUIRED_LABEL } from "./BasicFormFields";
+import { positiveInteger } from "@/lib/modelMetadata";
 import {
   fetchModelsForConfig,
   showFetchModelsError,
@@ -53,7 +62,14 @@ interface OpenClawFormFieldsProps {
   // User-Agent
   userAgent: boolean;
   onUserAgentChange: (checked: boolean) => void;
+
+  /** 按元素 id 取要显示的红字 */
+  errorFor?: (field: string) => string | undefined;
 }
+
+/** 一行模型 ID 输入框的元素 id，表单校验按它定位 */
+export const openclawModelIdField = (index: number) =>
+  `openclaw-model-${index}-id`;
 
 export function OpenClawFormFields({
   baseUrl,
@@ -70,6 +86,7 @@ export function OpenClawFormFields({
   onModelsChange,
   userAgent,
   onUserAgentChange,
+  errorFor,
 }: OpenClawFormFieldsProps) {
   const { t } = useTranslation();
   const [expandedModels, setExpandedModels] = useState<Set<string>>(new Set());
@@ -258,7 +275,7 @@ export function OpenClawFormFields({
 
       {/* Base URL */}
       <div className="space-y-1.5">
-        <FormLabel htmlFor="openclaw-baseurl">
+        <FormLabel htmlFor="openclaw-baseurl" className={REQUIRED_LABEL}>
           {t("openclaw.baseUrl", { defaultValue: "API 端点" })}
         </FormLabel>
         <ImeSafeInput
@@ -266,6 +283,7 @@ export function OpenClawFormFields({
           value={baseUrl}
           onValueChange={onBaseUrlChange}
           placeholder="https://api.example.com/v1"
+          aria-required
         />
       </div>
 
@@ -330,10 +348,8 @@ export function OpenClawFormFields({
         </div>
 
         {models.length === 0 ? (
-          <p role="status" className="text-body text-fg-2">
-            {t("openclaw.noModels", {
-              defaultValue: "暂无模型配置",
-            })}
+          <p role="status" className="py-2 text-body text-fg-2">
+            {t("opencode.noModels")}
           </p>
         ) : (
           <div className="space-y-2">
@@ -350,6 +366,8 @@ export function OpenClawFormFields({
             {models.map((model, index) => {
               const modelKey = modelKeys[index];
               const isExpanded = expandedModels.has(modelKey);
+              const idField = openclawModelIdField(index);
+              const idError = errorFor?.(idField);
               return (
                 <div key={modelKey} className="space-y-2">
                   <div className="flex items-center gap-2">
@@ -372,17 +390,19 @@ export function OpenClawFormFields({
                     </Button>
                     <div className="flex min-w-0 flex-1 gap-2">
                       <ImeSafeInput
+                        id={idField}
                         value={model.id}
                         onValueChange={(value) =>
                           handleModelChange(index, "id", value)
                         }
                         placeholder={t("openclaw.modelIdPlaceholder", {
-                          defaultValue: "claude-3-sonnet",
+                          defaultValue: "claude-sonnet-5-5",
                         })}
                         aria-label={t("openclaw.modelId", {
                           defaultValue: "模型 ID",
                         })}
                         className="min-w-0 flex-1"
+                        {...fieldErrorProps(idField, idError)}
                       />
                       {fetchedModels.length > 0 && (
                         <ModelDropdown
@@ -423,6 +443,11 @@ export function OpenClawFormFields({
                       </Button>
                     </HoverTip>
                   </div>
+                  <FieldError
+                    field={idField}
+                    message={idError}
+                    className="ml-11"
+                  />
 
                   {isExpanded && (
                     <div className="ml-10 grid grid-cols-1 gap-4 border-l-2 border-muted pl-4 md:grid-cols-2 animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none">
@@ -467,7 +492,11 @@ export function OpenClawFormFields({
                                   handleModelChange(index, "input", next);
                                 }}
                               />
-                              <span className="text-body">{type}</span>
+                              <span className="text-body">
+                                {type === "text"
+                                  ? t("openclaw.inputTypeText")
+                                  : t("openclaw.inputTypeImage")}
+                              </span>
                             </label>
                           ))}
                         </div>
@@ -478,26 +507,21 @@ export function OpenClawFormFields({
                           htmlFor={`openclaw-model-context-${modelKey}`}
                           className="text-body text-muted-foreground"
                         >
-                          {t("openclaw.contextWindow", {
-                            defaultValue: "上下文长度",
+                          {t("providerForm.tokenLimits.contextWindow", {
+                            defaultValue: "上下文窗口",
                           })}
                         </FormLabel>
-                        <Input
+                        <TokenLimitInput
+                          kind="context"
                           id={`openclaw-model-context-${modelKey}`}
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={model.contextWindow ?? ""}
-                          onChange={(event) =>
+                          value={model.contextWindow}
+                          onChange={(value) =>
                             handleModelChange(
                               index,
                               "contextWindow",
-                              event.target.value
-                                ? parseInt(event.target.value)
-                                : undefined,
+                              positiveInteger(value),
                             )
                           }
-                          placeholder="200000"
                         />
                         <GptContextWindowHint
                           modelId={model.id}
@@ -509,26 +533,21 @@ export function OpenClawFormFields({
                           htmlFor={`openclaw-model-max-tokens-${modelKey}`}
                           className="text-body text-muted-foreground"
                         >
-                          {t("openclaw.maxTokens", {
-                            defaultValue: "最大输出 Token 数",
+                          {t("providerForm.tokenLimits.maxOutputTokens", {
+                            defaultValue: "最大输出 Token",
                           })}
                         </FormLabel>
-                        <Input
+                        <TokenLimitInput
+                          kind="output"
                           id={`openclaw-model-max-tokens-${modelKey}`}
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={model.maxTokens ?? ""}
-                          onChange={(event) =>
+                          value={model.maxTokens}
+                          onChange={(value) =>
                             handleModelChange(
                               index,
                               "maxTokens",
-                              event.target.value
-                                ? parseInt(event.target.value)
-                                : undefined,
+                              positiveInteger(value),
                             )
                           }
-                          placeholder="32000"
                         />
                       </div>
 

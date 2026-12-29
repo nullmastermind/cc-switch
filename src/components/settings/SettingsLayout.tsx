@@ -144,9 +144,20 @@ export function SettingsSwitchRow({
 }
 
 /** 设置页正文：宽屏限制阅读宽度，页面边距与分节间距走 comfortable scale。 */
-export function SettingsBody({ children }: { children: ReactNode }) {
+export function SettingsBody({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 pb-10 pt-5 lg:px-6">
+    <div
+      className={cn(
+        "mx-auto w-full max-w-4xl space-y-6 px-4 pb-10 pt-5 lg:px-6",
+        className,
+      )}
+    >
       {children}
     </div>
   );

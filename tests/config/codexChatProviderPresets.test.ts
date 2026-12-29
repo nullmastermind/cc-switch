@@ -4,7 +4,7 @@ import {
   extractCodexBaseUrl,
   extractCodexModelName,
   extractCodexWireApi,
-} from "@/utils/providerConfigUtils";
+} from "@/utils/codexConfigUtils";
 
 const expectedChatPresets = new Map<
   string,
@@ -37,6 +37,7 @@ const expectedChatPresets = new Map<
     {
       baseUrl: "https://api.stepfun.com/step_plan/v1",
       contextWindows: {
+        "step-5": 1000000,
         "step-3.7-flash": 262144,
         "step-3.5-flash-2603": 262144,
         "step-3.5-flash": 262144,
@@ -48,6 +49,7 @@ const expectedChatPresets = new Map<
     {
       baseUrl: "https://api.stepfun.ai/step_plan/v1",
       contextWindows: {
+        "step-5": 1000000,
         "step-3.7-flash": 262144,
         "step-3.5-flash-2603": 262144,
         "step-3.5-flash": 262144,
@@ -106,7 +108,7 @@ const expectedChatPresets = new Map<
   [
     "OpenCode Go",
     {
-      baseUrl: "https://opencode.ai/zen/go/v1",
+      baseUrl: "https://opencode.ai/inference/go/openai/v1",
       contextWindows: {
         "glm-5.3": 1000000,
         "glm-5.3-flash": 1000000,
@@ -116,12 +118,23 @@ const expectedChatPresets = new Map<
       },
     },
   ],
+  [
+    "Gemini",
+    {
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/v1/",
+      contextWindows: {
+        "gemini-4-carbon": 1048576,
+        "gemini-4-hydrogen": 1048576,
+        "gemini-4-neon": 1048576,
+      },
+    },
+  ],
 ]);
 
 describe("Codex Chat provider presets", () => {
   it.each([
-    ["StepFun API", "https://api.stepfun.com/v1", "step-3.7-flash"],
-    ["StepFun API en", "https://api.stepfun.ai/v1", "step-3.7-flash"],
+    ["StepFun API", "https://api.stepfun.com/v1", "step-5"],
+    ["StepFun API en", "https://api.stepfun.ai/v1", "step-5"],
     ["Baidu Qianfan", "https://qianfan.baidubce.com/v2", "deepseek-v4-flash"],
     [
       "Astron Coding Plan",
@@ -215,8 +228,14 @@ describe("Codex Chat provider presets", () => {
       // 官方 Codex 文档确认 Agent Plan /api/plan/v3 与 Coding Plan
       // /api/coding/v3 均支持 Responses API；BytePlus 国际站 coding/v3
       // 同（docs.byteplus.com/en/docs/ModelArk/2556056，2026-08-15 核实）
-      ["Volcengine Agent Plan", { contextWindows: { "ark-code-latest": 256000 } }],
-      ["Volcengine Coding Plan", { contextWindows: { "ark-code-latest": 256000 } }],
+      [
+        "Volcengine Agent Plan",
+        { contextWindows: { "ark-code-latest": 256000 } },
+      ],
+      [
+        "Volcengine Coding Plan",
+        { contextWindows: { "ark-code-latest": 256000 } },
+      ],
       ["BytePlus", { contextWindows: { "ark-code-latest": 256000 } }],
       [
         "Volcengine Doubao",
@@ -253,14 +272,15 @@ describe("Codex Chat provider presets", () => {
           },
         },
       ],
-      ["Longcat", { contextWindows: { "LongCat-2.0": 1048576 } }],
+      ["Longcat", { contextWindows: { "LongCat-2.5": 1048576 } }],
       [
         "MiniMax",
         {
           baseUrl: "https://api.minimax.cn/v1",
           contextWindows: {
-            "MiniMax-M3": 1000000,
             "MiniMax-M3.1-Flash": 1000000,
+            "MiniMax-M4": 1000000,
+            "DeepSeek-Flash": 1000000,
           },
         },
       ],
@@ -268,8 +288,28 @@ describe("Codex Chat provider presets", () => {
         "MiniMax en",
         {
           contextWindows: {
-            "MiniMax-M3": 1000000,
             "MiniMax-M3.1-Flash": 1000000,
+            "MiniMax-M4": 1000000,
+            "DeepSeek-Flash": 1000000,
+          },
+        },
+      ],
+      [
+        "MiniMax Pay-as-you-go",
+        {
+          baseUrl: "https://api.minimax.cn/v1",
+          contextWindows: {
+            "MiniMax-M3.1-Flash": 1000000,
+            "MiniMax-M4": 1000000,
+          },
+        },
+      ],
+      [
+        "MiniMax Pay-as-you-go en",
+        {
+          contextWindows: {
+            "MiniMax-M3.1-Flash": 1000000,
+            "MiniMax-M4": 1000000,
           },
         },
       ],
@@ -302,6 +342,7 @@ describe("Codex Chat provider presets", () => {
         {
           baseUrl: "https://open.bigmodel.cn/api/v1",
           contextWindows: {
+            "glm-5.4": 1048576,
             "glm-5.3": 1048576,
             "glm-5.3-flash": 1048576,
             "glm-5-turbo": 204800,
@@ -312,7 +353,11 @@ describe("Codex Chat provider presets", () => {
         "Zhipu GLM en",
         {
           baseUrl: "https://api.z.ai/api/v1",
-          contextWindows: { "glm-5.3": 1048576, "glm-5.3-flash": 1048576 },
+          contextWindows: {
+            "glm-5.4": 1048576,
+            "glm-5.3": 1048576,
+            "glm-5.3-flash": 1048576,
+          },
         },
       ],
       // Kimi 两份官方 Codex 接入文档均要求 wire_api = "responses"，并明写服务
@@ -323,7 +368,11 @@ describe("Codex Chat provider presets", () => {
         "Kimi",
         {
           baseUrl: "https://api.moonshot.cn/v1",
-          contextWindows: { "kimi-k3": 1048576, "kimi-k2.7-code": 262144 },
+          contextWindows: {
+            "kimi-k3.1-pro": 1048576,
+            "kimi-k3.1-pro-highspeed": 1048576,
+            "kimi-k3": 1048576,
+          },
         },
       ],
       [
@@ -333,8 +382,8 @@ describe("Codex Chat provider presets", () => {
           contextWindows: {
             "kimi-for-coding": 1048576,
             "kimi-for-coding-highspeed": 262144,
-            k3: 1048576,
-            "k3-256k": 262144,
+            "k3.1-pro": 1048576,
+            "k3.1-pro-highspeed": 1048576,
           },
         },
       ],

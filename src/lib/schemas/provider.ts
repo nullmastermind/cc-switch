@@ -34,7 +34,7 @@ function parseJsonError(error: unknown): string {
 }
 
 export const providerSchema = z.object({
-  name: z.string(), // 必填校验移至 handleSubmit 中用 toast 提示
+  name: z.string(), // required-name check lives in each form's nameIssues
   websiteUrl: z.string().url("Enter a valid URL").optional().or(z.literal("")),
   notes: z.string().optional(),
   settingsConfig: z

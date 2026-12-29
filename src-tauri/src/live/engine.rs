@@ -9,6 +9,7 @@
 //! Claude Code 这类外部进程不参与这把锁，「重读比对」和 rename 之间仍有一个极小的
 //! 窗口，外部写入恰好落在里面时仍会被覆盖。
 
+use crate::sync_utils::MutexExt;
 use std::collections::HashSet;
 use std::fs;
 use std::io::ErrorKind;
@@ -24,8 +25,9 @@ use super::patch::{LivePatch, LiveWriteError};
 
 /// 这台设备自己的状态目录：`live-state.json` 和首写备份都放在这里。
 ///
-/// 路径固定为 `get_home_dir()/.cc-switch`，和 `settings.json` 一样不跟随配置目录
-/// 覆盖：覆盖目录可能指向网盘同步目录，而写前意图和备份都是这台设备的事实。
+/// 路径固定为 `config::device_dir()`（dev 会话带 `-dev` 后缀），和 `settings.json`
+/// 一样不跟随配置目录覆盖：覆盖目录可能指向网盘同步目录，而写前意图和备份都是
+/// 这台设备的事实。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceStore {
     root: PathBuf,
@@ -108,7 +110,6 @@ pub struct Planned {
     pub file: LiveFile,
     /// 写前内容的 hash，`None` 表示文件不存在。
     pub pre: Option<String>,
-    pre_bytes: Option<Vec<u8>>,
     /// 写后内容的 hash；`None` 表示删掉这个文件。
     pub planned: Option<String>,
     bytes: Option<Vec<u8>>,
@@ -117,10 +118,6 @@ pub struct Planned {
 impl Planned {
     pub fn is_noop(&self) -> bool {
         self.pre == self.planned
-    }
-
-    pub fn pre_bytes(&self) -> Option<&[u8]> {
-        self.pre_bytes.as_deref()
     }
 }
 
@@ -139,7 +136,6 @@ pub(crate) fn plan_from(
     Ok(Planned {
         file: file.clone(),
         pre: digest(pre_bytes.as_deref()),
-        pre_bytes,
         planned: digest(bytes.as_deref()),
         bytes,
     })
@@ -203,7 +199,7 @@ fn lock_table() -> &'static (Mutex<HashSet<String>>, Condvar) {
 
 pub fn lock_app(app: &str) -> AppWriteGuard {
     let (held, released) = lock_table();
-    let mut held = held.lock().unwrap_or_else(|e| e.into_inner());
+    let mut held = held.lock_recover();
     while held.contains(app) {
         held = released.wait(held).unwrap_or_else(|e| e.into_inner());
     }
@@ -216,9 +212,7 @@ pub fn lock_app(app: &str) -> AppWriteGuard {
 impl Drop for AppWriteGuard {
     fn drop(&mut self) {
         let (held, released) = lock_table();
-        held.lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.app);
+        held.lock_recover().remove(&self.app);
         released.notify_all();
     }
 }

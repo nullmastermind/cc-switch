@@ -30,6 +30,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::net::SocketAddr;
+use std::str::FromStr;
 use std::sync::{Arc, LazyLock};
 
 use axum::{
@@ -44,6 +45,7 @@ use super::providers::codex_oauth_auth::{CodexOAuthError, CodexOAuthManager};
 use super::providers::copilot_auth::{CopilotAuthError, CopilotAuthManager};
 use super::providers::xai_oauth_auth::{XaiOAuthError, XaiOAuthManager};
 use super::server::ProxyState;
+use crate::app_config::AppType;
 use crate::commands::{CodexOAuthState, CopilotAuthState, XaiOAuthState};
 use crate::provider::{AuthBindingSource, Provider};
 
@@ -642,7 +644,14 @@ pub async fn handle_direct_token(
             "the token endpoint only answers local, non-browser callers",
         );
     }
-    let provider = match state.db.get_provider_by_id(&provider_id, &app) {
+    let Ok(app_type) = AppType::from_str(&app) else {
+        return error_response(
+            StatusCode::NOT_FOUND,
+            "provider_not_found",
+            "unknown provider",
+        );
+    };
+    let provider = match state.db.get_provider_by_id(&provider_id, &app_type) {
         Ok(Some(provider)) => provider,
         Ok(None) => {
             return error_response(

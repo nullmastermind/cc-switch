@@ -72,9 +72,9 @@ describe("routeProxyUrl", () => {
   });
 
   it("is absent when the proxy is down or the app is not on the listener", () => {
-    expect(routeProxyUrl({ ...route, appId: "claude", proxyRunning: false })).toBe(
-      null,
-    );
+    expect(
+      routeProxyUrl({ ...route, appId: "claude", proxyRunning: false }),
+    ).toBe(null);
     expect(routeProxyUrl({ ...route, appId: "opencode" })).toBe(null);
   });
 });

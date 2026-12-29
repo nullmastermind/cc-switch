@@ -41,7 +41,9 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 const Wrapper = ({ children }: { children: React.ReactNode }) => (
-  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  <QueryClientProvider client={new QueryClient()}>
+    {children}
+  </QueryClientProvider>
 );
 
 describe("LanguagePickerDialog", () => {

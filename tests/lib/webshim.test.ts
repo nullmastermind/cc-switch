@@ -186,7 +186,10 @@ describe("webshim core auth failure", () => {
 
   it("clears the stored token so a stale one is not retried forever", async () => {
     localStorage.setItem("cc-switch:server-token", TOKEN);
-    vi.stubGlobal("fetch", vi.fn(async () => unauthorized()));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => unauthorized()),
+    );
 
     const { invoke } = await importCore();
     await expect(invoke("get_settings")).rejects.toBeDefined();
@@ -195,7 +198,10 @@ describe("webshim core auth failure", () => {
   });
 
   it("shows a readable message instead of leaving a blank page", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => unauthorized()));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => unauthorized()),
+    );
 
     const { invoke } = await importCore();
     await expect(invoke("get_settings")).rejects.toBeDefined();
@@ -206,7 +212,10 @@ describe("webshim core auth failure", () => {
   });
 
   it("still rejects with the server's error value", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => unauthorized()));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => unauthorized()),
+    );
 
     const { invoke } = await importCore();
     await expect(invoke("get_settings")).rejects.toBe(
@@ -215,7 +224,10 @@ describe("webshim core auth failure", () => {
   });
 
   it("shows the message only once across repeated failures", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => unauthorized()));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => unauthorized()),
+    );
 
     const { invoke } = await importCore();
     await expect(invoke("get_settings")).rejects.toBeDefined();

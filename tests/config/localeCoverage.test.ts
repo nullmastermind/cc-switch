@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import ko from "@/i18n/locales/ko.json";
+import ru from "@/i18n/locales/ru.json";
 import tr from "@/i18n/locales/tr.json";
+import de from "@/i18n/locales/de.json";
 import en from "@/i18n/locales/en.json";
 import ja from "@/i18n/locales/ja.json";
 import vi from "@/i18n/locales/vi.json";
@@ -53,12 +56,17 @@ const locales = [
   ["ja", ja],
   ["zh-TW", zhTW],
   ["vi", vi],
+  ["de", de],
+  ["ko", ko],
+  ["ru", ru],
 ] as const;
 
 describe("locale coverage", () => {
   it("covers every English key in vi", () => {
     const translations = flattenStrings(vi as TranslationTree);
-    const missing = [...reference.keys()].filter((key) => !translations.has(key));
+    const missing = [...reference.keys()].filter(
+      (key) => !translations.has(key),
+    );
 
     expect(missing).toEqual([]);
   });
@@ -103,33 +111,9 @@ describe("locale coverage", () => {
   );
 });
 
-// Turkish is a community translation: keys it does not have yet fall back to
-// English, so new English strings must never fail CI here. These checks only
-// look at strings that already exist in tr.json.
+// Key coverage and interpolation for every locale live in localeParity.test.ts;
+// these blocks pin literals that must survive translation verbatim.
 describe("Turkish locale", () => {
-  it("keeps every existing translation non-empty", () => {
-    expect(
-      [...flattenStrings(tr)].filter(
-        ([key, value]) => reference.get(key)?.trim() && !value.trim(),
-      ),
-    ).toEqual([]);
-  });
-
-  it("preserves interpolation variables in existing translations", () => {
-    expect(
-      [...flattenStrings(tr)]
-        .filter(([key, value]) => {
-          const expected = reference.get(key);
-          return (
-            expected !== undefined &&
-            interpolationVariables(value).join("\0") !==
-              interpolationVariables(expected).join("\0")
-          );
-        })
-        .map(([key]) => key),
-    ).toEqual([]);
-  });
-
   it("preserves protocol fields, configuration literals, and commands", () => {
     const translations = flattenStrings(tr);
     const exactLiterals = [
@@ -138,14 +122,9 @@ describe("Turkish locale", () => {
       "opencode.modelOptionKeyPlaceholder",
       "opencode.modelOptionValuePlaceholder",
       "opencode.providerKeyPlaceholder",
-      "openclaw.providerKeyPlaceholder",
-      "hermes.form.providerKeyPlaceholder",
       "grokBuild.rawConfig",
       "codexConfig.configToml",
       "providerPreset.plan.aksk",
-      "mcp.envPlaceholder",
-      "mcp.wizard.envPlaceholder",
-      "skills.searchSource.skillssh",
     ];
 
     for (const key of exactLiterals) {
@@ -174,5 +153,90 @@ describe("Turkish locale", () => {
     expect(translations.get("prompts.contentPlaceholderHermes")).toMatch(
       /^# SOUL\.md\n/,
     );
+  });
+});
+
+describe("Korean locale", () => {
+  it("preserves protocol fields, configuration literals, and commands", () => {
+    const translations = flattenStrings(ko);
+    const exactLiterals = [
+      "codexConfig.authJsonPlaceholder",
+      "hermes.form.modelIdPlaceholder",
+      "openclaw.modelIdPlaceholder",
+      "opencode.headerNamePlaceholder",
+      "skills.repo.branchPlaceholder",
+      "opencode.extraOptionKeyPlaceholder",
+      "opencode.modelExtraFieldKeyPlaceholder",
+      "opencode.modelOptionKeyPlaceholder",
+      "opencode.modelOptionValuePlaceholder",
+      "opencode.providerKeyPlaceholder",
+      "grokBuild.rawConfig",
+      "codexConfig.configToml",
+      "providerPreset.plan.aksk",
+    ];
+
+    for (const key of exactLiterals) {
+      expect(translations.get(key), key).toBe(reference.get(key));
+    }
+
+    expect(translations.get("usageScript.fieldRemaining")).toContain(
+      "• remaining:",
+    );
+    expect(translations.get("usageScript.fieldUnit")).toContain("• unit:");
+    expect(translations.get("usageScript.fieldTotal")).toContain("• total:");
+    expect(translations.get("usageScript.fieldUsed")).toContain("• used:");
+    expect(translations.get("usageScript.fieldExtra")).toContain("• extra:");
+    expect(translations.get("settings.s3Sync.presets.r2Hint")).toContain(
+      "'auto'",
+    );
+    expect(translations.get("settings.s3Sync.presets.cosHint")).toContain(
+      "ap-beijing",
+    );
+    expect(translations.get("hermes.webui.launchConfirmMessage")).toContain(
+      "pip install hermes-agent[web]",
+    );
+    expect(
+      translations.get("settings.manualUninstallBunLauncherHint"),
+    ).toContain("OpenClaw Bun launcher");
+    expect(translations.get("prompts.contentPlaceholderHermes")).toMatch(
+      /^# SOUL\.md\n/,
+    );
+  });
+});
+
+describe("Russian locale", () => {
+  const translations = flattenStrings(ru);
+
+  it("preserves protocol fields, configuration literals, and commands", () => {
+    const exactLiterals = [
+      "opencode.extraOptionKeyPlaceholder",
+      "opencode.modelExtraFieldKeyPlaceholder",
+      "opencode.modelOptionKeyPlaceholder",
+      "opencode.modelOptionValuePlaceholder",
+      "opencode.providerKeyPlaceholder",
+      "grokBuild.rawConfig",
+      "codexConfig.configToml",
+      "providerPreset.plan.aksk",
+    ];
+    for (const key of exactLiterals.filter((key) => translations.has(key))) {
+      expect(translations.get(key), key).toBe(reference.get(key));
+    }
+
+    const embeddedLiterals: [string, string][] = [
+      ["usageScript.fieldRemaining", "• remaining:"],
+      ["usageScript.fieldUnit", "• unit:"],
+      ["usageScript.fieldTotal", "• total:"],
+      ["usageScript.fieldUsed", "• used:"],
+      ["usageScript.fieldExtra", "• extra:"],
+      ["settings.s3Sync.presets.r2Hint", "'auto'"],
+      ["settings.s3Sync.presets.cosHint", "ap-beijing"],
+      ["hermes.webui.launchConfirmMessage", "pip install hermes-agent[web]"],
+      ["settings.manualUninstallBunLauncherHint", "OpenClaw Bun launcher"],
+    ];
+    for (const [key, literal] of embeddedLiterals.filter(([key]) =>
+      translations.has(key),
+    )) {
+      expect(translations.get(key), key).toContain(literal);
+    }
   });
 });

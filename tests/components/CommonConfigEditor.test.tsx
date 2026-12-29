@@ -198,7 +198,6 @@ describe("CommonConfigEditor quick toggle help", () => {
       "hideAttribution",
       "enableToolSearch",
       "disableAutoUpgrade",
-      "disableArtifact",
       "disableAutoModeServer",
     ]) {
       const help = screen.getByRole("button", { name: `claudeConfig.${key}` });

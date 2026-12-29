@@ -1,6 +1,4 @@
-use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -65,14 +63,6 @@ fn wrap_command_for_windows(_obj: &mut Map<String, Value>) {
     // 非 Windows 平台不做任何处理
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct McpStatus {
-    pub user_config_path: String,
-    pub user_config_exists: bool,
-    pub server_count: usize,
-}
-
 fn user_config_path() -> PathBuf {
     get_claude_mcp_path()
 }
@@ -93,23 +83,6 @@ fn write_json_value(path: &Path, value: &Value) -> Result<(), AppError> {
     let json =
         serde_json::to_string_pretty(value).map_err(|e| AppError::JsonSerialize { source: e })?;
     atomic_write(path, json.as_bytes())
-}
-
-pub fn get_mcp_status() -> Result<McpStatus, AppError> {
-    let path = user_config_path();
-    let (exists, count) = if path.exists() {
-        let v = read_json_value(&path)?;
-        let servers = v.get("mcpServers").and_then(|x| x.as_object());
-        (true, servers.map(|m| m.len()).unwrap_or(0))
-    } else {
-        (false, 0)
-    };
-
-    Ok(McpStatus {
-        user_config_path: path.to_string_lossy().to_string(),
-        user_config_exists: exists,
-        server_count: count,
-    })
 }
 
 pub fn read_mcp_json() -> Result<Option<String>, AppError> {
@@ -168,139 +141,6 @@ pub fn clear_has_completed_onboarding() -> Result<bool, AppError> {
 
     write_json_value(&path, &root)?;
     Ok(true)
-}
-
-pub fn upsert_mcp_server(id: &str, spec: Value) -> Result<bool, AppError> {
-    if id.trim().is_empty() {
-        return Err(AppError::InvalidInput(
-            "MCP server ID cannot be empty".into(),
-        ));
-    }
-    // 基础字段校验（尽量宽松）
-    if !spec.is_object() {
-        return Err(AppError::McpValidation(
-            "MCP server definition must be a JSON object".into(),
-        ));
-    }
-    let t_opt = spec.get("type").and_then(|x| x.as_str());
-    let is_stdio = t_opt.map(|t| t == "stdio").unwrap_or(true); // 兼容缺省（按 stdio 处理）
-    let is_http = t_opt.map(|t| t == "http").unwrap_or(false);
-    let is_sse = t_opt.map(|t| t == "sse").unwrap_or(false);
-    if !(is_stdio || is_http || is_sse) {
-        return Err(AppError::McpValidation(
-            "MCP server type must be 'stdio', 'http', or 'sse' (omit for stdio)".into(),
-        ));
-    }
-
-    // stdio 类型必须有 command
-    if is_stdio {
-        let cmd = spec.get("command").and_then(|x| x.as_str()).unwrap_or("");
-        if cmd.is_empty() {
-            return Err(AppError::McpValidation(
-                "stdio MCP server is missing the command field".into(),
-            ));
-        }
-    }
-
-    // http/sse 类型必须有 url
-    if is_http || is_sse {
-        let url = spec.get("url").and_then(|x| x.as_str()).unwrap_or("");
-        if url.is_empty() {
-            return Err(AppError::McpValidation(if is_http {
-                "http MCP server is missing the url field".into()
-            } else {
-                "sse MCP server is missing the url field".into()
-            }));
-        }
-    }
-
-    let path = user_config_path();
-    let mut root = if path.exists() {
-        read_json_value(&path)?
-    } else {
-        serde_json::json!({})
-    };
-
-    // 确保 mcpServers 对象存在
-    {
-        let obj = root
-            .as_object_mut()
-            .ok_or_else(|| AppError::Config("mcp.json root must be an object".into()))?;
-        if !obj.contains_key("mcpServers") {
-            obj.insert("mcpServers".into(), serde_json::json!({}));
-        }
-    }
-
-    let before = root.clone();
-    if let Some(servers) = root.get_mut("mcpServers").and_then(|v| v.as_object_mut()) {
-        servers.insert(id.to_string(), spec);
-    }
-
-    if before == root && path.exists() {
-        return Ok(false);
-    }
-
-    write_json_value(&path, &root)?;
-    Ok(true)
-}
-
-pub fn delete_mcp_server(id: &str) -> Result<bool, AppError> {
-    if id.trim().is_empty() {
-        return Err(AppError::InvalidInput(
-            "MCP server ID cannot be empty".into(),
-        ));
-    }
-    let path = user_config_path();
-    if !path.exists() {
-        return Ok(false);
-    }
-    let mut root = read_json_value(&path)?;
-    let Some(servers) = root.get_mut("mcpServers").and_then(|v| v.as_object_mut()) else {
-        return Ok(false);
-    };
-    let existed = servers.remove(id).is_some();
-    if !existed {
-        return Ok(false);
-    }
-    write_json_value(&path, &root)?;
-    Ok(true)
-}
-
-pub fn validate_command_in_path(cmd: &str) -> Result<bool, AppError> {
-    if cmd.trim().is_empty() {
-        return Ok(false);
-    }
-    // 如果包含路径分隔符，直接判断是否存在可执行文件
-    if cmd.contains('/') || cmd.contains('\\') {
-        return Ok(Path::new(cmd).exists());
-    }
-
-    let path_var = env::var_os("PATH").unwrap_or_default();
-    let paths = env::split_paths(&path_var);
-
-    #[cfg(windows)]
-    let exts: Vec<String> = env::var("PATHEXT")
-        .unwrap_or(".COM;.EXE;.BAT;.CMD".into())
-        .split(';')
-        .map(|s| s.trim().to_uppercase())
-        .collect();
-
-    for p in paths {
-        let candidate = p.join(cmd);
-        if candidate.is_file() {
-            return Ok(true);
-        }
-        #[cfg(windows)]
-        {
-            for ext in &exts {
-                let cand = p.join(format!("{}{}", cmd, ext));
-                if cand.is_file() {
-                    return Ok(true);
-                }
-            }
-        }
-    }
-    Ok(false)
 }
 
 /// 读取 ~/.claude.json 中的 mcpServers 映射

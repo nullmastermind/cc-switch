@@ -1,5 +1,6 @@
 import {
   piProviderPresets,
+  withoutPiKeyPrefix,
   type PiPresetModel,
   type PiProviderPreset,
 } from "./piProviderPresets";
@@ -77,6 +78,14 @@ const isMcodeCompatEntry = ([key, value]: [string, unknown]) =>
     : typeof value === "string" &&
       (MCODE_COMPAT_ENUMS[key]?.includes(value) ?? false);
 
+// Kimi's progressive tool loading, which MCode (checked up to 0.8.8) does not
+// know. It is only an optimization, so drop the key and keep the model.
+function mcodeModel(model: PiPresetModel): PiPresetModel {
+  if (model.compat?.deferredToolsMode === undefined) return model;
+  const { deferredToolsMode: _dropped, ...compat } = model.compat;
+  return { ...model, compat };
+}
+
 // MCode would silently drop any other key, so a model relying on one is skipped.
 const isMcodeCompatible = (model: PiPresetModel) =>
   Object.entries(model.compat ?? {}).every(isMcodeCompatEntry);
@@ -116,7 +125,9 @@ export const mcodeOnlyPiPresets: PiProviderPreset[] = [
       api: "openai-responses",
       apiKey: "",
       models: [
-        piModel("openai/gpt-6.1-sol", { id: "gpt-6.1-sol" }),
+        // 2026-12-11：第一项是默认。日常 Sol，Astra 是最难任务，Luna 是轻量档。
+        piModel("openai/gpt-6.2-sol", { id: "gpt-6.2-sol" }),
+        piModel("openai/gpt-6.3-astra", { id: "gpt-6.3-astra" }),
         piModel("openai/gpt-6-luna", { id: "gpt-6-luna" }),
       ],
     },
@@ -133,7 +144,7 @@ export const mcodeProviderPresets: McodeProviderPreset[] =
     const config = preset.settingsConfig;
     const api = MCODE_API_FORMATS.find((format) => format === config.api);
     if (!api || config.compat) return [];
-    const models = config.models.filter(isMcodeCompatible);
+    const models = config.models.map(mcodeModel).filter(isMcodeCompatible);
     if (models.length === 0) return [];
     return [
       {
@@ -142,6 +153,9 @@ export const mcodeProviderPresets: McodeProviderPreset[] =
           preset.name === "MiniMax" ||
           preset.name === "MiniMax en" ||
           Boolean(preset.isOfficial),
+        // MCode 的 custom_provider 和内置的 provider 分开，重名在添加时就被拦下，
+        // 选择器里显示 `custom_provider:deep-seek/<模型>`。
+        providerKey: withoutPiKeyPrefix(preset.providerKey),
         settingsConfig: {
           name: preset.name,
           kind: "custom",

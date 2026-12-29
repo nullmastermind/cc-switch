@@ -26,19 +26,32 @@ pub const BRIDGED_EVENTS: &[&str] = &[
     "provider-switched",
     "profile-applied",
     "universal-provider-synced",
-    "proxy-flags-changed",
+    "official-account-cards-updated",
+    "grokbuild-desktop-sync",
     "proxy-official-warning",
+    "proxy-loopback-hijacked",
     "usage-cache-updated",
     "usage-log-recorded",
     "webdav-sync-status-updated",
     "s3-sync-status-updated",
     "tray-navigate",
+    // Window-scoped on desktop; the webshim synthesizes it from document
+    // visibility, but bridging keeps `listen()` parity if anything emits it.
+    "main-window-visibility-changed",
     // Upstream now stashes the parsed link and only signals the frontend to
     // read it (`peek_pending_deeplink` / `ack_pending_deeplink`).
     "deeplink-pending",
     "skill-auto-update-status",
     // Background progress of the session full-text index (FTS5).
     "session-index-status",
+    // Tool install/update progress (install manager).
+    "tool-lifecycle-progress",
+    "codex-unify-migration-finished",
+    // Auto-update is native-only in browser mode (see `bridge`), so these
+    // never fire here; bridged so the frontend's listeners stay wired if
+    // that ever changes.
+    "app-update-ready",
+    "update-download-progress",
 ];
 
 /// Buffered events per connection. Generous enough to absorb a burst (a sync
@@ -141,11 +154,15 @@ mod tests {
             include_str!("../lib.rs"),
             include_str!("../tray.rs"),
             include_str!("../usage_events.rs"),
+            include_str!("../app_update.rs"),
             include_str!("../commands/failover.rs"),
+            include_str!("../commands/official_cards_sync.rs"),
             include_str!("../commands/profile.rs"),
             include_str!("../commands/provider.rs"),
+            include_str!("../commands/session_manager.rs"),
             include_str!("../commands/settings.rs"),
             include_str!("../commands/subscription.rs"),
+            include_str!("../commands/tool_lifecycle_progress.rs"),
             include_str!("../proxy/failover_switch.rs"),
             include_str!("../services/proxy.rs"),
             include_str!("../services/webdav_auto_sync.rs"),
@@ -162,6 +179,34 @@ mod tests {
                     continue;
                 }
                 let rest = &tail[open + 1..];
+                let Some(close) = rest.find('"') else {
+                    continue;
+                };
+                let name = &rest[..close];
+                if !BRIDGED_EVENTS.contains(&name) {
+                    missing.push(name.to_string());
+                }
+            }
+            // Const-named events (`emit(UPDATE_READY_EVENT, ..)`) slip past
+            // the literal scan above; require every `*EVENT*` const in these
+            // sources to be bridged too. `tray_panel.rs` is deliberately not
+            // in the source list: its events target the native panel only.
+            for (index, _) in source.match_indices("EVENT") {
+                let head = &source[..index];
+                let Some(const_at) = head.rfind("const ") else {
+                    continue;
+                };
+                if head[const_at..].contains(';') {
+                    continue;
+                }
+                let tail = &source[index..];
+                let Some(eq) = tail.find("= \"") else {
+                    continue;
+                };
+                if tail[..eq].contains(';') {
+                    continue;
+                }
+                let rest = &tail[eq + 3..];
                 let Some(close) = rest.find('"') else {
                     continue;
                 };

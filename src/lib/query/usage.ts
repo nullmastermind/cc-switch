@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { usageApi } from "@/lib/api/usage";
+import { pricingSyncConfigQueryOptions } from "@/lib/modelsDevAutoSync";
 import { resolveUsageRange } from "@/lib/usageRange";
 import type {
   LogFilters,
@@ -201,6 +202,7 @@ export function useUsageSummary(
         effective.model,
       );
     },
+    enabled: options?.enabled ?? true,
     placeholderData: keepPreviousData,
     refetchInterval: options?.refetchInterval ?? DEFAULT_REFETCH_INTERVAL_MS,
     refetchIntervalInBackground: options?.refetchIntervalInBackground ?? false,
@@ -417,12 +419,8 @@ export function useModelPricing() {
   });
 }
 
-export function useProviderLimits(providerId: string, appType: string) {
-  return useQuery({
-    queryKey: usageKeys.limits(providerId, appType),
-    queryFn: () => usageApi.checkProviderLimits(providerId, appType),
-    enabled: !!providerId && !!appType,
-  });
+export function usePricingSyncConfig() {
+  return useQuery(pricingSyncConfigQueryOptions);
 }
 
 export function useUpdateModelPricing() {
@@ -459,5 +457,26 @@ export function useDeleteModelPricing() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: usageKeys.all });
     },
+  });
+}
+
+const grokDesktopUsageKey = ["grok-desktop-usage"] as const;
+
+export function useGrokDesktopUsageStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: grokDesktopUsageKey,
+    queryFn: usageApi.getGrokDesktopUsageStatus,
+    enabled,
+  });
+}
+
+export function useSetGrokDesktopUsageEnabled() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: usageApi.setGrokDesktopUsageEnabled,
+    // 失败也重读：多半是 hooks.json 刚被改坏，要显示原因
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: grokDesktopUsageKey }),
   });
 }

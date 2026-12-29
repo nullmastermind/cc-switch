@@ -24,6 +24,7 @@ const Switch = React.forwardRef<
     {...props}
   >
     <SwitchPrimitives.Thumb
+      aria-hidden="true"
       className={cn(
         "pointer-events-none block rounded-full shadow-sm ring-0 transition-transform data-[state=checked]:bg-white data-[state=unchecked]:bg-muted-foreground data-[state=unchecked]:translate-x-0",
         size === "sm"
