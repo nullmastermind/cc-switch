@@ -119,7 +119,7 @@ fn parser_finds_a_plausible_number_of_commands() {
     // A known-present entry from each end of lib.rs's list, to catch a capture
     // that starts or stops in the wrong place.
     assert!(lib.contains(&"get_providers".to_string()));
-    assert!(lib.contains(&"is_lightweight_mode".to_string()));
+    assert!(lib.contains(&"dsh_account_login_start".to_string()));
 }
 
 #[test]

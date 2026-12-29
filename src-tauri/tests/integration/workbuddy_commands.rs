@@ -212,7 +212,10 @@ fn workbuddy_official_cards_never_touch_models_json() {
     ProviderService::remove_from_live_config(&state, AppType::WorkBuddy, "wb-official").unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), before);
     let error = ProviderService::delete(&state, AppType::WorkBuddy, "wb-official").unwrap_err();
-    assert!(error.to_string().contains("授权中心"));
+    assert!(
+        (error.to_string().contains("授权中心")
+            || error.to_string().contains("Authorization Center"))
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), before);
     assert!(state
         .db

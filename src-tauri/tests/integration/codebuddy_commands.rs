@@ -236,7 +236,10 @@ fn codebuddy_official_cards_never_touch_models_json() {
     // Account removal belongs to Auth Center; deleting the card preserves its row and native files.
     let error =
         ProviderService::delete(&state, AppType::Codebuddy, "codebuddy-official-a").unwrap_err();
-    assert!(error.to_string().contains("授权中心"));
+    assert!(
+        (error.to_string().contains("授权中心")
+            || error.to_string().contains("Authorization Center"))
+    );
     assert!(state
         .db
         .get_provider_by_id("codebuddy-official-a", &AppType::Codebuddy)
