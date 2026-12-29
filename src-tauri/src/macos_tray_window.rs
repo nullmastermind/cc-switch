@@ -84,7 +84,7 @@ fn update_phase(window_id: usize, next: Phase) -> Option<Phase> {
     })
 }
 
-fn did_exit(window: &Window, window_id: usize) {
+fn did_exit(window: &Window<crate::AppRuntime>, window_id: usize) {
     let previous = update_phase(window_id, Phase::Hidden);
     if previous == Some(Phase::ExitThenHide) {
         if !crate::tray::hide_main_to_tray(window) {
@@ -99,7 +99,7 @@ fn did_exit(window: &Window, window_id: usize) {
 }
 
 /// Called from the native close event on the main thread.
-pub fn close_to_tray(window: &Window) -> bool {
+pub fn close_to_tray(window: &Window<crate::AppRuntime>) -> bool {
     let (Some(_mtm), Ok(ptr)) = (MainThreadMarker::new(), window.ns_window()) else {
         return false;
     };
@@ -153,7 +153,7 @@ pub fn close_to_tray(window: &Window) -> bool {
 }
 
 /// A second instance or a deep link can also request a show from a worker thread.
-pub fn show(window: &WebviewWindow) {
+pub fn show(window: &WebviewWindow<crate::AppRuntime>) {
     let handle = window.clone();
     if let Err(error) = window.run_on_main_thread(move || {
         crate::tray::apply_tray_policy(handle.app_handle(), true);

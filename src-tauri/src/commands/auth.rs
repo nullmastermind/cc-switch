@@ -527,7 +527,7 @@ pub async fn auth_start_login(
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(rename_all = "camelCase")]
 pub async fn auth_poll_for_account(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     auth_provider: String,
     device_code: String,
     github_domain: Option<String>,
@@ -668,7 +668,7 @@ pub async fn auth_poll_for_account(
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn auth_cancel_login(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     auth_provider: String,
     device_code: String,
     codex_state: State<'_, CodexOAuthState>,
@@ -740,7 +740,7 @@ pub async fn get_provider_direct_token(
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(rename_all = "camelCase")]
 pub async fn auth_get_status(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     auth_provider: String,
     app_state: State<'_, AppState>,
     copilot_state: State<'_, CopilotAuthState>,
@@ -944,7 +944,7 @@ pub async fn auth_get_status(
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn auth_remove_account(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     auth_provider: String,
     account_id: String,
     app_state: State<'_, AppState>,
@@ -1077,7 +1077,7 @@ pub(crate) async fn remove_account_and_cards<R: tauri::Runtime>(
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(rename_all = "camelCase")]
 pub async fn auth_set_default_account(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     auth_provider: String,
     account_id: String,
     app_state: State<'_, AppState>,
@@ -1181,7 +1181,7 @@ pub async fn auth_set_default_account(
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn auth_logout(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     auth_provider: String,
     app_state: State<'_, AppState>,
     copilot_state: State<'_, CopilotAuthState>,

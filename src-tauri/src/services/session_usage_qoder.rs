@@ -29,7 +29,7 @@ use std::{
 
 /// 两个版本的会话都导入（用户可能先后用过两个版本），统一记在应用 `qoder` 下；
 /// 请求 ID 和游标按版本分开，互不覆盖。
-pub fn sync_qoder_usage(
+pub(crate) fn sync_qoder_usage(
     db: &Database,
     cursors: &crate::services::session_usage::SyncCursors,
 ) -> Result<SessionSyncResult, AppError> {

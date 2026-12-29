@@ -8,7 +8,7 @@ use tauri::State;
 
 /// Accounts changed: a new sign-in can reuse an account ID for another person,
 /// so drop the quotas the tray remembers. Open cards query again.
-fn accounts_changed(app: &tauri::AppHandle, app_state: &AppState) {
+fn accounts_changed(app: &tauri::AppHandle<crate::AppRuntime>, app_state: &AppState) {
     app_state.usage_cache.invalidate_kimi_accounts();
     crate::tray::schedule_tray_refresh(app);
     crate::commands::official_cards_sync::emit_official_cards_updated(app, &AppType::Kimi);
@@ -33,7 +33,7 @@ pub async fn kimi_oauth_start(
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn kimi_oauth_poll(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     flow_id: String,
     state: State<'_, KimiOAuthManager>,
     app_state: State<'_, AppState>,
@@ -57,7 +57,7 @@ pub async fn kimi_oauth_cancel(
 /// login is only removed from the list.
 #[tauri::command(rename_all = "camelCase")]
 pub async fn kimi_oauth_remove(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     account_id: String,
     state: State<'_, KimiOAuthManager>,
     app_state: State<'_, AppState>,
@@ -78,7 +78,7 @@ pub async fn kimi_oauth_remove(
 
 #[tauri::command(rename_all = "camelCase")]
 pub async fn kimi_oauth_quota(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     account_id: String,
     state: State<'_, KimiOAuthManager>,
     app_state: State<'_, AppState>,

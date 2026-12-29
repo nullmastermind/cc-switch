@@ -170,7 +170,10 @@ pub async fn get_session_image(
 
 /// 在文件管理器中显示某个已存在的文件或目录（决策 D3）；不提供「用默认程序打开」。
 #[tauri::command]
-pub async fn reveal_session_path(handle: tauri::AppHandle, path: String) -> Result<bool, String> {
+pub async fn reveal_session_path(
+    handle: tauri::AppHandle<crate::AppRuntime>,
+    path: String,
+) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let path = content::resolve_reveal_path(&path)?;
         crate::host_open::reveal_path(&handle, &path)

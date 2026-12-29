@@ -21,7 +21,7 @@ pub async fn get_current_omo_provider_id(state: State<'_, AppState>) -> Result<S
 
 #[tauri::command]
 pub async fn disable_current_omo(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     OmoService::disable_current(&state, &STANDARD)?;
@@ -48,7 +48,7 @@ pub async fn get_current_omo_slim_provider_id(
 
 #[tauri::command]
 pub async fn disable_current_omo_slim(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     OmoService::disable_current(&state, &SLIM)?;

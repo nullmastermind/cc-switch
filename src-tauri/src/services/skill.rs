@@ -322,7 +322,7 @@ pub struct MigrationResult {
 }
 
 #[derive(Debug)]
-enum PiSkillDeployment {
+pub(super) enum PiSkillDeployment {
     Symlink { expected_target: PathBuf },
     Copy { expected_hash: String },
     ForceReplace,
@@ -2081,7 +2081,7 @@ impl SkillService {
         })
     }
 
-    pub(crate) fn parse_skills_sh_leaderboard(body: &str) -> Result<Vec<SkillsShApiSkill>> {
+    fn parse_skills_sh_leaderboard(body: &str) -> Result<Vec<SkillsShApiSkill>> {
         const MARKER: &str = "\"initialSkills\":";
         let Some(pos) = body.find(MARKER) else {
             anyhow::bail!("skills.sh leaderboard payload missing initialSkills");
@@ -2092,9 +2092,7 @@ impl SkillService {
             .map_err(|e| anyhow!("failed to parse skills.sh leaderboard: {e}"))
     }
 
-    pub(crate) fn map_skills_sh_api_skill(
-        s: SkillsShApiSkill,
-    ) -> Option<SkillsShDiscoverableSkill> {
+    fn map_skills_sh_api_skill(s: SkillsShApiSkill) -> Option<SkillsShDiscoverableSkill> {
         let parts: Vec<&str> = s.source.splitn(2, '/').collect();
         if parts.len() != 2 {
             return None;

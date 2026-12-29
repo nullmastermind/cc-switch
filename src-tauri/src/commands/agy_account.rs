@@ -119,7 +119,7 @@ pub struct AgyAccountQuota {
 /// `/usage`；别的号返回切走前最后一次查到的（没查到过时为「没有凭据」，界面不显示）。
 #[tauri::command(rename_all = "camelCase")]
 pub async fn agy_account_quota(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     app_state: tauri::State<'_, crate::store::AppState>,
     account_id: String,
     force: Option<bool>,
@@ -151,7 +151,7 @@ pub async fn agy_account_last_quota(
 /// 的号，在 agy 或桌面端登录后由用户在授权中心显式收录。
 #[tauri::command]
 pub async fn agy_account_import_current(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     app_state: tauri::State<'_, crate::store::AppState>,
     state: tauri::State<'_, AgyAccountState>,
 ) -> Result<crate::commands::auth::ManagedAuthAccount, String> {
@@ -200,7 +200,7 @@ pub async fn agy_account_submit_paste(
 /// 按账号查到的额度写进托盘的缓存（托盘逐个账号显示），并同步给前端共享缓存。
 /// 不能切号的平台查的是 agy 自己的 `/usage`，不是这个账号的，不写。
 pub(crate) fn remember_account_quota(
-    app: &tauri::AppHandle,
+    app: &tauri::AppHandle<crate::AppRuntime>,
     app_state: &crate::store::AppState,
     account_id: String,
     quota: &SubscriptionQuota,

@@ -89,8 +89,11 @@ it("translates the open installer without changing the selected app, commands or
   ));
   const dialog = within(screen.getByRole("dialog"));
   // On Windows the dialog first asks which environment to install into;
-  // channels render after picking one.
-  await user.click(dialog.getByRole("button", { name: "Windows" }));
+  // channels render after picking one. Other platforms render them directly.
+  const windowsButton = dialog.queryByRole("button", { name: "Windows" });
+  if (windowsButton) {
+    await user.click(windowsButton);
+  }
   const copy = await dialog.findByRole("button", {
     name: "common.copy npx (Web UI)",
   });

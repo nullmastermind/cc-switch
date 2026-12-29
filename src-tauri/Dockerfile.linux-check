@@ -33,6 +33,8 @@ COPY src-tauri/build.rs ./src-tauri/
 RUN mkdir -p dist && touch dist/index.html
 
 COPY src-tauri/src ./src-tauri/src
+# `include_str!` in commands/misc.rs embeds this frontend config file.
+COPY src/config/appInstallers.json ./src/config/appInstallers.json
 COPY src-tauri/tests ./src-tauri/tests
 
 WORKDIR /work/src-tauri

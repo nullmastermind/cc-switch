@@ -124,7 +124,7 @@ pub fn any_pending() -> Option<(Update, Vec<u8>)> {
 }
 
 /// 缓存作废（服务器上已经没有这个版本了）：清掉，并让前端提示和托盘入口一起收起。
-pub fn discard_pending(app: &AppHandle) {
+pub fn discard_pending(app: &AppHandle<crate::AppRuntime>) {
     if pending_guard().take().is_some() {
         log::info!("已下载的应用更新不再可用，已丢弃");
         let _ = app.emit(UPDATE_READY_EVENT, None::<ReadyUpdate>);
@@ -170,7 +170,7 @@ pub fn install_update(update: &Update, bytes: &[u8]) -> Result<(), String> {
     update.install(bytes).map_err(|e| e.to_string())
 }
 
-pub fn build_updater(app: &AppHandle) -> Result<Updater, String> {
+pub fn build_updater(app: &AppHandle<crate::AppRuntime>) -> Result<Updater, String> {
     let builder = app.updater_builder();
     // Windows 上 updater 以 `msiexec /passive /promptrestart` 安装 MSI。passive 没有模态框、
     // 未指定重启选项时，安装目录里有文件被占用，Windows Installer 会不经确认直接重启系统
@@ -194,7 +194,9 @@ impl Drop for DownloadingFlag {
 
 /// 检查并下载最新版本，放进缓存，然后通知前端和托盘。已经下好同一版本就直接返回。
 /// 同时只跑一份：正在下载时再调用，返回当前缓存（可能为空）。
-pub async fn download_latest(app: &AppHandle) -> Result<Option<ReadyUpdate>, String> {
+pub async fn download_latest(
+    app: &AppHandle<crate::AppRuntime>,
+) -> Result<Option<ReadyUpdate>, String> {
     if DOWNLOADING.swap(true, Ordering::SeqCst) {
         return Ok(ready());
     }
@@ -305,7 +307,7 @@ fn remove_leftover_installers(
 }
 
 #[cfg(target_os = "windows")]
-fn clean_up_leftover_installers(app: &AppHandle) {
+fn clean_up_leftover_installers(app: &AppHandle<crate::AppRuntime>) {
     let package = app.package_info();
     let version = &package.version;
     let removed = remove_leftover_installers(
@@ -323,7 +325,7 @@ fn clean_up_leftover_installers(app: &AppHandle) {
 ///
 /// 开发构建不跑：dev 和正式版共用 `~/.cc-switch/settings.json`，开着开关的话每次 `pnpm dev`
 /// 都会下一遍正式安装包，而 dev 二进制根本装不了。需要时在关于页手动触发。
-pub fn spawn_background_loop(app: AppHandle) {
+pub fn spawn_background_loop(app: AppHandle<crate::AppRuntime>) {
     if cfg!(debug_assertions) {
         return;
     }

@@ -89,7 +89,10 @@ pub async fn get_prompt_file_location(app: String) -> Result<PromptFileLocation,
 
 /// 在系统文件管理器里打开应用提示词文件所在的目录（不存在就先建）。
 #[tauri::command]
-pub async fn open_prompt_folder(handle: AppHandle, app: String) -> Result<bool, String> {
+pub async fn open_prompt_folder(
+    handle: AppHandle<crate::AppRuntime>,
+    app: String,
+) -> Result<bool, String> {
     let app_type = AppType::from_str(&app)?;
     let prompt_dir = prepare_prompt_folder(&app_type)?;
 

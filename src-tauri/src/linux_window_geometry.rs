@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Manager, RunEvent, Window, Wry};
+use tauri::{AppHandle, Manager, RunEvent, Window};
 use tauri_plugin_window_state::{StateFlags, WindowExt};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
@@ -58,8 +58,8 @@ struct SavedGeometry {
     geometry: Arc<Mutex<Geometry>>,
 }
 
-pub(crate) fn init() -> tauri::plugin::TauriPlugin<Wry> {
-    tauri::plugin::Builder::new("linux-window-geometry")
+pub(crate) fn init() -> tauri::plugin::TauriPlugin<crate::AppRuntime> {
+    tauri::plugin::Builder::<crate::AppRuntime, ()>::new("linux-window-geometry")
         .setup(|app, _| {
             let directory = app.path().app_config_dir()?;
             let path = directory.join(".linux-window-geometry.json");
@@ -252,7 +252,7 @@ fn restore_maximized(window: &gtk::ApplicationWindow, pending: &Rc<Cell<bool>>) 
     });
 }
 
-fn attach(window: Window<Wry>) {
+fn attach(window: Window<crate::AppRuntime>) {
     if window.label() != "main" {
         return;
     }
@@ -363,7 +363,7 @@ fn attach(window: Window<Wry>) {
     });
 }
 
-pub(crate) fn save(app: &AppHandle) {
+pub(crate) fn save(app: &AppHandle<crate::AppRuntime>) {
     let saved = app.state::<SavedGeometry>();
     let geometry = saved.geometry.lock_recover();
     match serde_json::to_vec(&*geometry) {

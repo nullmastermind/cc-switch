@@ -117,7 +117,9 @@ pub(crate) async fn sync_grok_desktop_after_mode_change<R: tauri::Runtime>(
 
 /// 提示里的「重试」：把正在用的卡再同步一次到桌面端。返回有没有同步上；没同步上时照旧发事件。
 #[tauri::command]
-pub async fn retry_grok_desktop_sync(app_handle: tauri::AppHandle) -> Result<bool, String> {
+pub async fn retry_grok_desktop_sync(
+    app_handle: tauri::AppHandle<crate::AppRuntime>,
+) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let card = grok_card_in_use(app_handle.state::<AppState>().inner())
             .filter(grokbuild_desktop_account::follows_card);

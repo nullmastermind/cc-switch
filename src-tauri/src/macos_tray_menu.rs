@@ -13,7 +13,7 @@ use tauri::{tray::TrayIcon, Manager};
 
 /// Install once for the lifetime of the status item. The menu itself is rebuilt
 /// on refresh, so match it at the start and remember its identity until the end.
-pub fn install(tray: &TrayIcon) {
+pub fn install(tray: &TrayIcon<crate::AppRuntime>) {
     let app = tray.app_handle().clone();
     if let Err(error) = tray.with_inner_tray_icon(move |tray| {
         let Some(item) = tray.ns_status_item() else {

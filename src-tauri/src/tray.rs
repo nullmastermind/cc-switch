@@ -3970,7 +3970,7 @@ fn navigate(app: &tauri::AppHandle<crate::AppRuntime>, navigation: TrayNavigatio
     refresh_tray_menu(app);
 }
 
-pub(crate) fn hide_main_to_tray(window: &tauri::Window) -> bool {
+pub(crate) fn hide_main_to_tray(window: &tauri::Window<crate::AppRuntime>) -> bool {
     // 隐藏后读到的几何不可信（macOS 会报 1×1），退出时也不再保存隐藏的主窗口，
     // 所以趁还可见先落盘一次（#7562）。
     crate::save_window_state_before_exit(window.app_handle());
@@ -3989,12 +3989,18 @@ pub(crate) fn hide_main_to_tray(window: &tauri::Window) -> bool {
 }
 
 #[cfg(target_os = "macos")]
-pub(crate) fn reveal_main_window(window: &tauri::WebviewWindow, _source: &'static str) {
+pub(crate) fn reveal_main_window(
+    window: &tauri::WebviewWindow<crate::AppRuntime>,
+    _source: &'static str,
+) {
     crate::macos_tray_window::show(window);
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn reveal_main_window(window: &tauri::WebviewWindow, _source: &'static str) {
+pub(crate) fn reveal_main_window(
+    window: &tauri::WebviewWindow<crate::AppRuntime>,
+    _source: &'static str,
+) {
     // 从托盘或静默启动唤回时，同时恢复 Windows 任务栏图标。
     #[cfg(target_os = "windows")]
     let _ = window.set_skip_taskbar(false);

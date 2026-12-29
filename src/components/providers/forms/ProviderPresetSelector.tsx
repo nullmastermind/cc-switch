@@ -79,7 +79,6 @@ import {
 
 export {
   isOfficialCompanyPreset,
-  isOfficialCompanyRow,
   partitionPresetEntries,
 } from "./presetGroups";
 

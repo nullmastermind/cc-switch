@@ -123,7 +123,7 @@ fn pick_grokbuild_quota(
 
 /// 查一个账号的额度，按账号存进托盘缓存（绑了账号的 Grok 官方卡在托盘上读它）
 pub(crate) async fn query_and_cache_xai_account(
-    app: &tauri::AppHandle,
+    app: &tauri::AppHandle<crate::AppRuntime>,
     app_state: &crate::store::AppState,
     state: &XaiOAuthState,
     account_id: Option<String>,
@@ -143,7 +143,7 @@ pub(crate) async fn query_and_cache_xai_account(
 /// 查询 xAI OAuth (SuperGrok 反代) 订阅额度
 #[tauri::command(rename_all = "camelCase")]
 pub async fn get_xai_oauth_quota(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     app_state: State<'_, crate::store::AppState>,
     account_id: Option<String>,
     state: State<'_, XaiOAuthState>,

@@ -1,6 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
+  "entry": [
+    "npm/cli-switch/bin/cli-switch.mjs",
+    "src/lib/webshim/{misc,path,updater,window}.ts"
+  ],
   "ignore": ["src/components/ui/**"],
   "ignoreDependencies": ["@vitest/coverage-v8"]
 }

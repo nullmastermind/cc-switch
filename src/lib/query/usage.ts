@@ -43,24 +43,6 @@ type RequestLogsKey = {
 // Query keys
 export const usageKeys = {
   all: ["usage"] as const,
-  summary: (
-    preset: UsageRangeSelection["preset"],
-    customStartDate: number | undefined,
-    customEndDate: number | undefined,
-    filters?: UsageScopeFilters,
-    liveEndTime?: boolean,
-  ) =>
-    [
-      ...usageKeys.all,
-      "summary",
-      preset,
-      customStartDate ?? 0,
-      customEndDate ?? 0,
-      liveEndTime ?? false,
-      filters?.appType ?? null,
-      filters?.providerName ?? null,
-      filters?.model ?? null,
-    ] as const,
   summaryByApp: (
     preset: UsageRangeSelection["preset"],
     customStartDate: number | undefined,
@@ -178,37 +160,6 @@ function normalizeScopeFilters(filters?: UsageScopeFilters): UsageScopeFilters {
 // Hooks
 // 统计类查询都带 keepPreviousData：换筛选、时间范围、翻页时先留着上一份数据，
 // 新数据到了再换，不让指标闪成「…」、请求日志表塌成骨架。
-export function useUsageSummary(
-  range: UsageRangeSelection,
-  filters?: UsageScopeFilters,
-  options?: UsageQueryOptions,
-) {
-  const effective = normalizeScopeFilters(filters);
-  return useQuery({
-    queryKey: usageKeys.summary(
-      range.preset,
-      range.customStartDate,
-      range.customEndDate,
-      effective,
-      range.liveEndTime,
-    ),
-    queryFn: () => {
-      const { startDate, endDate } = resolveUsageRange(range);
-      return usageApi.getUsageSummary(
-        startDate,
-        endDate,
-        effective.appType,
-        effective.providerName,
-        effective.model,
-      );
-    },
-    enabled: options?.enabled ?? true,
-    placeholderData: keepPreviousData,
-    refetchInterval: options?.refetchInterval ?? DEFAULT_REFETCH_INTERVAL_MS,
-    refetchIntervalInBackground: options?.refetchIntervalInBackground ?? false,
-  });
-}
-
 export function useUsageSummaryByApp(
   range: UsageRangeSelection,
   filters?: Pick<UsageScopeFilters, "providerName" | "model">,

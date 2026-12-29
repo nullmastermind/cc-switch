@@ -41,6 +41,8 @@ COPY src-tauri/icons ./src-tauri/icons
 # `generate_context!()` reads frontendDist (`../dist`) at compile time.
 COPY --from=frontend /web/dist-web ./dist
 COPY src-tauri/src ./src-tauri/src
+# `include_str!` in commands/misc.rs embeds this frontend config file.
+COPY src/config/appInstallers.json ./src/config/appInstallers.json
 
 WORKDIR /src/src-tauri
 RUN cargo build --release --bin server --features server-runtime

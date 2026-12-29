@@ -20,7 +20,7 @@ pub async fn stepcode_account_live(
 
 #[tauri::command]
 pub async fn stepcode_account_import_current(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     app_state: tauri::State<'_, AppState>,
     state: tauri::State<'_, StepCodeAccountState>,
 ) -> Result<ManagedAuthAccount, String> {

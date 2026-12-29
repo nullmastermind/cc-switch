@@ -106,7 +106,7 @@ impl Rendering {
         settings.hardware_acceleration_policy() == HardwareAccelerationPolicy::Always
     }
 
-    pub(crate) fn configure_webview(self, view: &tauri::Webview) {
+    pub(crate) fn configure_webview(self, view: &tauri::Webview<crate::AppRuntime>) {
         let label = view.label().to_owned();
         if let Err(error) = view.with_webview(move |webview| {
             if let Some(settings) = WebViewExt::settings(&webview.inner()) {

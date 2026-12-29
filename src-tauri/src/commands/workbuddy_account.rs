@@ -54,7 +54,7 @@ pub async fn workbuddy_account_live_state(
 #[tauri::command(rename_all = "camelCase")]
 pub async fn workbuddy_account_import_current(
     edition: Option<WorkBuddyEdition>,
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     state: tauri::State<'_, WorkBuddyAccountState>,
     app_state: tauri::State<'_, crate::store::AppState>,
 ) -> Result<WorkBuddyImportResult, String> {
@@ -84,7 +84,7 @@ pub async fn workbuddy_account_import_current(
 /// 结果经 `workbuddy_account_live_state` 的 `reauth` 报一次。
 #[tauri::command(rename_all = "camelCase")]
 pub async fn workbuddy_account_prepare_new_login(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     reauth_account_id: Option<String>,
     edition: Option<WorkBuddyEdition>,
     state: tauri::State<'_, WorkBuddyAccountState>,

@@ -221,7 +221,9 @@ pub(super) async fn collect_saved_official_accounts<R: tauri::Runtime>(
 }
 
 /// Adds missing cards for the local accounts at startup, preserving synced cards and metadata.
-pub(crate) async fn sync_all_official_account_cards_on_startup(app_handle: &tauri::AppHandle) {
+pub(crate) async fn sync_all_official_account_cards_on_startup(
+    app_handle: &tauri::AppHandle<crate::AppRuntime>,
+) {
     let Some(app_state) = app_handle.try_state::<AppState>() else {
         return;
     };

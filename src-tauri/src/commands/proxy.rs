@@ -76,7 +76,7 @@ pub async fn get_proxy_takeover_status(
 /// 两者都不看。
 #[tauri::command]
 pub async fn set_proxy_takeover_for_app(
-    app_handle: tauri::AppHandle,
+    app_handle: tauri::AppHandle<crate::AppRuntime>,
     state: tauri::State<'_, AppState>,
     app_type: String,
     enabled: bool,

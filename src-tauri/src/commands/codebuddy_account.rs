@@ -146,7 +146,7 @@ pub async fn codebuddy_account_live(
 /// 收录 CodeBuddy 当前登录的账号（已收录就更新副本）。
 #[tauri::command]
 pub async fn codebuddy_account_import_current(
-    app: tauri::AppHandle,
+    app: tauri::AppHandle<crate::AppRuntime>,
     state: tauri::State<'_, CodebuddyAccountState>,
     app_state: tauri::State<'_, AppState>,
 ) -> Result<ManagedAuthAccount, String> {

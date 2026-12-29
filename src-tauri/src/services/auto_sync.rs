@@ -167,7 +167,7 @@ async fn run_auto_sync_upload<B: AutoSyncBackend, R: Runtime>(
     }
 }
 
-pub fn notify_db_changed<B: AutoSyncBackend>(table: &str) {
+pub(crate) fn notify_db_changed<B: AutoSyncBackend>(table: &str) {
     if is_suppressed::<B>() {
         return;
     }
@@ -180,7 +180,10 @@ pub fn notify_db_changed<B: AutoSyncBackend>(table: &str) {
     let _ = enqueue_change_signal(tx, table);
 }
 
-pub fn start_worker<B: AutoSyncBackend>(db: Arc<Database>, app: AppHandle<crate::AppRuntime>) {
+pub(crate) fn start_worker<B: AutoSyncBackend>(
+    db: Arc<Database>,
+    app: AppHandle<crate::AppRuntime>,
+) {
     if B::state().tx.get().is_some() {
         return;
     }

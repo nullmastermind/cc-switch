@@ -5,7 +5,10 @@ use std::rc::Rc;
 
 use gtk::glib::{translate::ToGlibPtr, ObjectExt, WeakRef};
 use gtk::prelude::*;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::Manager;
+
+type AppHandle = tauri::AppHandle<crate::AppRuntime>;
+type WebviewWindow = tauri::WebviewWindow<crate::AppRuntime>;
 
 use super::{set_wayland_glass, style, CardRect};
 use crate::linux_rendering::Rendering;

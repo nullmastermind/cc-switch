@@ -94,7 +94,7 @@ pub struct AppManagedChange {
 /// 失败只记日志。
 #[tauri::command]
 pub async fn set_app_managed(
-    handle: tauri::AppHandle,
+    handle: tauri::AppHandle<crate::AppRuntime>,
     state: tauri::State<'_, crate::store::AppState>,
     app: String,
     managed: bool,
@@ -172,7 +172,7 @@ pub async fn set_app_managed(
 /// （提示词不写，见下）。
 #[tauri::command]
 pub async fn set_feature_enabled(
-    handle: tauri::AppHandle,
+    handle: tauri::AppHandle<crate::AppRuntime>,
     state: tauri::State<'_, crate::store::AppState>,
     feature: String,
     enabled: bool,
@@ -256,7 +256,7 @@ pub async fn set_feature_enabled(
 /// 它们会处理路由模式、补同步这些这里用不到的情况。
 #[tauri::command]
 pub async fn complete_initial_setup(
-    handle: tauri::AppHandle,
+    handle: tauri::AppHandle<crate::AppRuntime>,
     state: tauri::State<'_, crate::store::AppState>,
     apps: Option<Vec<String>>,
     disabled_features: Vec<String>,
@@ -753,7 +753,7 @@ pub async fn restart_app(app: AppHandle<crate::AppRuntime>) -> Result<bool, Stri
 /// 自动更新已经在后台下好同一版本时直接用缓存的包（见 `app_update`）；检查更新失败
 /// （离线）但手里有下好的包，也装那个包。
 #[tauri::command]
-pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> {
+pub async fn install_update_and_restart(app: AppHandle<crate::AppRuntime>) -> Result<bool, String> {
     // 弹窗、关于页、托盘可能先后点了安装：第二次直接拒绝，避免两次安装同时替换应用、做退出清理
     let Some(_installing) = crate::app_update::begin_install() else {
         return Err("正在安装更新，请稍候".to_string());
@@ -809,7 +809,7 @@ pub async fn install_update_and_restart(app: AppHandle) -> Result<bool, String> 
 /// `process.relaunch()`，旧进程可能已经处在 bundle 被替换后的不稳定窗口期。
 /// 这里把退出清理、安装和重启串在同一个后端流程中，避免依赖旧前端继续执行。
 async fn install_and_restart(
-    app: AppHandle,
+    app: AppHandle<crate::AppRuntime>,
     update: tauri_plugin_updater::Update,
     bytes: Vec<u8>,
 ) -> Result<bool, String> {
@@ -862,7 +862,7 @@ pub async fn get_auto_update_status(
 /// 立刻在后台检查并下载最新版本（打开自动更新开关时调用）。不支持自动安装的机器直接返回空。
 #[tauri::command]
 pub async fn download_app_update(
-    app: AppHandle,
+    app: AppHandle<crate::AppRuntime>,
 ) -> Result<Option<crate::app_update::ReadyUpdate>, String> {
     if !crate::app_update::auto_install_supported() {
         return Ok(None);

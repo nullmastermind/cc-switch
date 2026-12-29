@@ -721,7 +721,7 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     {
         builder = builder.plugin(
-            tauri::plugin::Builder::<_, ()>::new("linux-webview-rendering")
+            tauri::plugin::Builder::<AppRuntime, ()>::new("linux-webview-rendering")
                 .on_webview_ready(move |webview| rendering.configure_webview(&webview))
                 .build(),
         );
@@ -732,7 +732,7 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     {
         builder = builder.plugin(
-            tauri::plugin::Builder::<_, ()>::new("windows-general-autofill")
+            tauri::plugin::Builder::<AppRuntime, ()>::new("windows-general-autofill")
                 .on_webview_ready(|webview| {
                     if webview.label() == "main" {
                         disable_windows_general_autofill(&webview);
